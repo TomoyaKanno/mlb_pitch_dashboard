@@ -1,6 +1,6 @@
 import {Component, Suspense, type ReactNode} from "react";
 import type {Meta} from "./contract";
-import {MetaProvider, useData, useMeta} from "./lib/data";
+import {forgetFailures, MetaProvider, useData, useMeta} from "./lib/data";
 import {integer} from "./lib/format";
 import {useNow} from "./lib/now";
 import {useRoute, type Route} from "./lib/route";
@@ -56,13 +56,17 @@ class LoadBoundary extends Component<{children: ReactNode}, {error: Error | null
   static getDerivedStateFromError(error: Error) {
     return {error};
   }
+  retry = () => {
+    forgetFailures();
+    this.setState({error: null});
+  };
   override render() {
     if (!this.state.error) return this.props.children;
     return (
       <div className="empty" role="alert">
         <h1>This page didn't load</h1>
         <p>{this.state.error.message}</p>
-        <button type="button" onClick={() => this.setState({error: null})}>Try again</button>
+        <button type="button" onClick={this.retry}>Try again</button>
       </div>
     );
   }

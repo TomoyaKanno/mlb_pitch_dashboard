@@ -4,6 +4,7 @@ import {defineConfig} from "vite";
 // Relative base: the same build works under any path GitHub Pages serves it from.
 export default defineConfig({
   base: "./",
+  appType: "mpa", // a missing data file is a 404 here too, as on GitHub Pages
   plugins: [react()],
   define: {
     // Added to every data request, so a new deploy never reads cached old data.

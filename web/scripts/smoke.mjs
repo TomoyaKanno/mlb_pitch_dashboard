@@ -82,6 +82,20 @@ for (const {name, ...device} of SIZES) {
   }
 }
 
+// A page whose data cannot load says so, and recovers when asked to try again.
+const page = await browser.newPage();
+await page.route("**/data/season.json*", (route) => route.abort());
+await page.goto(`${origin}#/season`);
+try {
+  const retry = page.locator('[role="alert"] button');
+  await retry.waitFor({timeout: 10_000});
+  await page.unroute("**/data/season.json*");
+  await retry.click();
+  await page.waitForSelector(".ranking tbody tr", {timeout: 10_000});
+} catch (error) {
+  problems.push(`failed download: ${error.message.split("\n")[0]}`);
+}
+
 await browser.close();
 await server.close();
 if (problems.length) {
