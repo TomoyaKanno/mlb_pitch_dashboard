@@ -17,7 +17,7 @@ def starter(facts: SeasonFacts, pitcher_id: int, name: str, as_of_date: str) -> 
     Starts follow the pitcher across teams. Relief thrown since the last start
     is reported beside the rest it interrupts rather than changing it.
     """
-    rows = [row for row in facts.by_pitcher[pitcher_id] if row.game_date <= as_of_date]
+    rows = [row for row in facts.by_pitcher.get(pitcher_id, []) if row.game_date <= as_of_date]
     starts = [row for row in rows if row.official_started]
     since = [row for row in rows if not starts or row.game_date > starts[-1].game_date]
     relief = [row for row in since if not row.official_started] if starts else []
@@ -122,7 +122,7 @@ def team_report(facts: SeasonFacts, team_id: int, board: BullpenBoard) -> TeamRe
     ]
     rotation = sorted(
         (
-            row for row in facts.roster_by_team[team_id].values()
+            row for row in facts.roster_by_team.get(team_id, {}).values()
             if row.depth_role == "SP" and row.status_code == "A"
         ),
         key=lambda row: row.depth_order or 0,

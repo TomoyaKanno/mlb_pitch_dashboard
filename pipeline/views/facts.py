@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import fields
 from datetime import date, timedelta
 from functools import cached_property
@@ -16,6 +16,13 @@ LINE_FIELDS = tuple(item.name for item in fields(Line))
 def sum_line(rows: Iterable[AppearanceRecord]) -> dict[str, int]:
     rows = list(rows)
     return {name: sum(getattr(row, name) for row in rows) for name in LINE_FIELDS}
+
+
+def _grouped[K, V](rows: Iterable[V], key: Callable[[V], K]) -> dict[K, list[V]]:
+    result: dict[K, list[V]] = defaultdict(list)
+    for row in rows:
+        result[key(row)].append(row)
+    return dict(result)
 
 
 def days_between(start: str, end: str) -> int:
@@ -32,18 +39,14 @@ class SeasonFacts:
         )
         self.appearances = sorted(snapshot.appearances.values(), key=order)
         self.regular = [row for row in self.appearances if self.is_regular(row)]
-        self.by_game_team: dict[tuple[int, int], list[AppearanceRecord]] = defaultdict(list)
-        self.by_team: dict[int, list[AppearanceRecord]] = defaultdict(list)
-        self.by_pitcher: dict[int, list[AppearanceRecord]] = defaultdict(list)
-        for row in self.appearances:
-            self.by_game_team[(row.game_pk, row.team_id)].append(row)
-            self.by_team[row.team_id].append(row)
-            self.by_pitcher[row.pitcher_id].append(row)
-        self.roster_by_team: dict[int, dict[int, RosterPitcherRecord]] = defaultdict(dict)
-        self.roster_by_pitcher: dict[int, RosterPitcherRecord] = {}
-        for row in snapshot.roster_pitchers.values():
-            self.roster_by_team[row.team_id][row.pitcher_id] = row
-            self.roster_by_pitcher[row.pitcher_id] = row
+        self.by_game_team = _grouped(self.appearances, lambda row: (row.game_pk, row.team_id))
+        self.by_team = _grouped(self.appearances, lambda row: row.team_id)
+        self.by_pitcher = _grouped(self.appearances, lambda row: row.pitcher_id)
+        self.roster_by_team: dict[int, dict[int, RosterPitcherRecord]] = {
+            team_id: {row.pitcher_id: row for row in rows}
+            for team_id, rows in _grouped(snapshot.roster_pitchers.values(), lambda row: row.team_id).items()
+        }
+        self.roster_by_pitcher = {row.pitcher_id: row for row in snapshot.roster_pitchers.values()}
 
     def is_regular(self, row: AppearanceRecord) -> bool:
         return self.games[row.game_pk].game_type == REGULAR_SEASON

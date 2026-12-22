@@ -23,7 +23,7 @@ def _badge(
         if roster.status_code == "A":
             return None, None
         return STATUS_BADGES.get(roster.status_code, roster.status_code), roster.status_description
-    if not facts.roster_by_team[team_id]:  # historical seasons persist no rosters
+    if team_id not in facts.roster_by_team:  # historical seasons persist no rosters
         return None, None
     elsewhere = facts.roster_by_pitcher.get(pitcher_id)
     return "Gone", (
@@ -54,7 +54,7 @@ def bullpen_board(facts: SeasonFacts, team_id: int) -> BullpenBoard:
         if not row.official_started or row.adjusted_role == "RP":
             listed.add(row.pitcher_id)
 
-    roster = facts.roster_by_team[team_id]
+    roster = facts.roster_by_team.get(team_id, {})
     relievers = {row.pitcher_id for row in roster.values() if row.depth_role in RELIEF_ROLES}
     arms: list[BullpenArm] = []
     for pitcher_id in listed | relievers:

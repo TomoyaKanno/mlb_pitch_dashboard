@@ -65,7 +65,7 @@ async def season_ending_rosters(facts: SeasonFacts) -> dict:
 
 
 def main() -> None:
-    for season in (2023, 2024, 2025, 2026):
+    for season in (2026, 2025, 2024, 2023):
         overrides = load_role_overrides(Path("config/role_overrides.json"), season)
         summary = asyncio.run(
             update_season(
