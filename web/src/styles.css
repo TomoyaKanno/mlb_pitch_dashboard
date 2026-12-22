@@ -156,7 +156,7 @@ thead button:hover, thead [aria-sort] button { color: var(--accent); }
 
 /* Heat cells: work rises through light tones, then jumps to solid for heavy days. */
 .data .heat { min-width: 44px; border-bottom: 1px solid var(--surface); text-align: center; }
-.heat { color: var(--text); }
+.heat { background: color-mix(in srgb, var(--sunken) 45%, var(--surface)); color: var(--text); }
 .heat.used { background: color-mix(in srgb, var(--heat-color, var(--accent)) var(--heat), var(--surface)); font-weight: 650; }
 .heat.heavy { color: var(--heat-heavy-text); }
 .heat sup { margin-left: 1px; font-size: .64rem; line-height: 0; }
@@ -166,7 +166,6 @@ thead button:hover, thead [aria-sort] button { color: var(--accent); }
 .board th, .board td { padding: 7px 6px; border: 0; text-align: center; }
 .board thead th { white-space: nowrap; }
 .board .heat { min-width: 46px; border-radius: 5px; }
-.board .heat:not(.used) { background: color-mix(in srgb, var(--sunken) 45%, var(--surface)); }
 .board th:first-child { position: sticky; left: 0; z-index: 1; padding-right: 12px; background: var(--surface); text-align: left; white-space: nowrap; }
 .board .group th { padding: 12px 0 3px; color: var(--muted); font-size: .8rem; }
 .board .group span { position: sticky; left: 0; }
@@ -348,6 +347,7 @@ figcaption, .keys { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--
   .board thead th { font-size: .72rem; }
   .league-bullpens tbody th { min-width: 0; }
   .league-bullpens th, .league-bullpens td, .league-bullpens .arms, .league-bullpens .key-value { padding-inline: 2px; }
+  .league-bullpens .key-value { padding-left: 6px; }
   .league-bullpens .heat { min-width: 36px; }
   .league-bullpens .arms { text-align: center; }
   .league-bullpens .club-tag { gap: 5px; }

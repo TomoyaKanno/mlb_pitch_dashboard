@@ -133,11 +133,11 @@ function StartBars({starter}: {starter: Starter}) {
   if (!starts.length) return null;
   return (
     <ol className="start-bars" aria-label={`${starter.name}, pitches in recent starts`}>
-      {starts.map((start) => (
+      {starts.map((start, index) => (
         <li key={start.game_pk} title={`${shortDate(start.date)} against ${club(start.opponent_id)?.name}: ${innings(start.outs)} innings`}>
           <span>{start.pitches}</span>
           <i style={{height: `${Math.max(6, (Math.min(start.pitches, 110) / 110) * 40)}px`}} />
-          <small>{shortDate(start.date)}</small>
+          <small>{shortDate(start.date).slice(starts[index - 1]?.date.slice(0, 7) === start.date.slice(0, 7) ? 4 : 0)}</small>
         </li>
       ))}
     </ol>
@@ -195,7 +195,7 @@ function Rotation({report}: {report: TeamReport}) {
                 {upcoming ? <p>{restLabel(starter)}</p> : null}
                 {starter.relief_since_start ? (
                   <p className="note">
-                    {integer.format(starter.relief_pitches_since_start)} in relief since, last {shortDate(starter.relief_since_start)}
+                    {integer.format(starter.relief_pitches_since_start)} in relief since, last {shortDate(starter.relief_since_start).replace(" ", "\u00a0")}
                   </p>
                 ) : null}
               </div>

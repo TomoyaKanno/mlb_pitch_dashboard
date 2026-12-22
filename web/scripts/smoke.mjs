@@ -10,7 +10,7 @@ import {preview} from "vite";
 const TREND = ".trend svg .line.main, .trend-pending"; // no line in the first two weeks
 const PAGES = [
   {hash: "", expect: [".glance dd", ".lines tbody tr", ".board .heat.used", ".rotation li", TREND, ".staff tbody tr"]},
-  {hash: "#/bullpens", expect: [".league-bullpens tbody tr:nth-child(30)", ".league-bullpens .heat.used"]},
+  {hash: "#/bullpens", expect: [".league-bullpens .heat.used", ".league-bullpens tbody th a"]},
   {hash: "#/season", expect: [".ranking tbody tr:nth-child(30)"], click: ".row-toggle", then: [TREND]},
   {hash: "#/pitchers", expect: [".pitchers tbody tr:nth-child(50)"], click: ".pitchers .pitcher-link", then: [".outings tbody tr", ".chart svg .line.main"]},
   {hash: "#/roles", expect: [".rules li"]},

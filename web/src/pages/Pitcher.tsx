@@ -2,7 +2,7 @@ import {useState} from "react";
 import type {Outing, PitcherReport, PitcherSeason} from "../contract";
 import {LineChart} from "../components/LineChart";
 import {Card, Logo, PageHeader, Portrait, Tiles} from "../components/ui";
-import {useClubs, useData} from "../lib/data";
+import {useClubs, useData, useMeta} from "../lib/data";
 import {
   boxScoreUrl, era, innings, integer, pitchesPerInning, plural, roundName, shortDate, strikeRate,
 } from "../lib/format";
@@ -17,6 +17,8 @@ function History({seasons}: {seasons: readonly PitcherSeason[]}) {
   const worked = prior.filter((season) => season.total > 0);
   const lastDay = Math.max(...seasons.map((season) => season.season_days));
   const previous = prior.at(-1)!;
+  const meta = useMeta();
+  const finished = meta.generated_at.slice(0, 10) > meta.regular_season_end;
   return (
     <Card
       title="Season by season"
@@ -48,14 +50,20 @@ function History({seasons}: {seasons: readonly PitcherSeason[]}) {
       </p>
       <table className="data">
         <thead>
-          <tr><th scope="col">Season</th><th scope="col">By this day</th><th scope="col">Full season</th></tr>
+          <tr>
+            <th scope="col">Season</th>
+            {finished ? null : <th scope="col">By this day</th>}
+            <th scope="col">Full season</th>
+          </tr>
         </thead>
         <tbody>
           {seasons.toReversed().map((season) => (
             <tr key={season.season}>
               <th scope="row">{season.season}</th>
-              <td className="key-value">{integer.format(pitchesByDay(season, current.season_days))}</td>
-              <td>{season === current ? "—" : integer.format(season.total)}</td>
+              {finished ? null : <td className="key-value">{integer.format(pitchesByDay(season, current.season_days))}</td>}
+              <td className={finished ? "key-value" : undefined}>
+                {finished || season !== current ? integer.format(season.total) : "—"}
+              </td>
             </tr>
           ))}
         </tbody>
