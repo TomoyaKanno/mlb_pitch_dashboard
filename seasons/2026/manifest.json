@@ -1,0 +1,98 @@
+{
+  "api_calls": 2472,
+  "current_games": 2469,
+  "files": {
+    "appearances/2026-03.jsonl": {
+      "bytes": 276862,
+      "sha256": "7bee18a3e1f5a3e459cc6183ee231ecd5f0dd9cd0da493affea390259d532e37"
+    },
+    "appearances/2026-04.jsonl": {
+      "bytes": 1374355,
+      "sha256": "5256558635b49c8ff290d5394ad3230da06df26d7a80256a101b71bb8902b5d1"
+    },
+    "appearances/2026-05.jsonl": {
+      "bytes": 1442069,
+      "sha256": "e4247bde9fecb97c19f49ba1fb289eac245bcfc1106bcbe783278f4972c93772"
+    },
+    "appearances/2026-06.jsonl": {
+      "bytes": 1368895,
+      "sha256": "a6bf5b5a9da544917ec2743a332338cc90801f2cf30f2e31efddf69dc3a90e79"
+    },
+    "appearances/2026-07.jsonl": {
+      "bytes": 1312535,
+      "sha256": "cb548e5fdaee23a5971e43e7e842ba40678bb02e8d1f63fe055d63a701c48003"
+    },
+    "appearances/2026-08.jsonl": {
+      "bytes": 1469163,
+      "sha256": "a77ab50d11d478c218d5e88a5be0b81ed178f0c0fbb629f20ea92a6bbe8e15f3"
+    },
+    "appearances/2026-09.jsonl": {
+      "bytes": 1358866,
+      "sha256": "6452d020f7db98921343bfc84eb638bdfa767086829e148f147a2e61475143af"
+    },
+    "appearances/2026-10.jsonl": {
+      "bytes": 139375,
+      "sha256": "530c4e560b15bf46664aac6082b25f01723f727b583f62460d33747657f45b7a"
+    },
+    "fetch-state.json": {
+      "bytes": 602497,
+      "sha256": "33f5e981f6cdb77dd2d75e46c45778a315fa84111671bf9acdc7155531ce76eb"
+    },
+    "games/2026-03.jsonl": {
+      "bytes": 20550,
+      "sha256": "9fe382869a96f63dd329e7b0307f4c3e5e2c6c5ca79a27ba5a98a1c0954034db"
+    },
+    "games/2026-04.jsonl": {
+      "bytes": 106012,
+      "sha256": "dec33db1054d4ce6c1793d779420858394fc01e6e5c6bc3f08b7b6257ed680bb"
+    },
+    "games/2026-05.jsonl": {
+      "bytes": 113290,
+      "sha256": "e3769b78527ec07720c820de08855ddd1aeba892835e402784345b8cdde94f71"
+    },
+    "games/2026-06.jsonl": {
+      "bytes": 106548,
+      "sha256": "1e0b71e22c2c65dbb2d6e7d27987d45556b64d067d159a12d2bec37a9f506217"
+    },
+    "games/2026-07.jsonl": {
+      "bytes": 100338,
+      "sha256": "85ca399d87d823d8e45cad9b6960829fc018e7d04ddade85fb1a872ca1f5c85a"
+    },
+    "games/2026-08.jsonl": {
+      "bytes": 112775,
+      "sha256": "fec00133ebd0403cec18d3ff8dc1d13d9af7bd0704e4f8e837c4b25284b479d3"
+    },
+    "games/2026-09.jsonl": {
+      "bytes": 99484,
+      "sha256": "a48db87f93d27d299cfbffea6745109626b024ea342caafce8d16b078c819422"
+    },
+    "games/2026-10.jsonl": {
+      "bytes": 8683,
+      "sha256": "835026e3dc1befbf49fdbe4ae507fc928a12cdbf2045b81380eb3d318e5c546b"
+    },
+    "next-games.json": {
+      "bytes": 59,
+      "sha256": "1f40f208b256d4f47b747e026521ab5c9d3959388fad648f9391aba1ed8b0501"
+    },
+    "roster-pitchers.json": {
+      "bytes": 353936,
+      "sha256": "295db047b6bf4bc008f3de5e8b543b80b63b8ee9c5ded840673c0703dc846539"
+    }
+  },
+  "games_failed": 0,
+  "games_fetched": 2469,
+  "games_requested": 2469,
+  "generated_at": "2026-12-22T03:06:35.868127+00:00",
+  "missing_games": 0,
+  "result": "complete",
+  "role_reviewed_through": "2026-08-08",
+  "scheduled_games": 2469,
+  "schema_version": 2,
+  "season": 2026,
+  "season_dates": {
+    "postseason_end": "2026-10-28",
+    "regular_end": "2026-09-27",
+    "regular_start": "2026-03-25"
+  },
+  "stale_games": 0
+}
