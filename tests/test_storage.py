@@ -2,22 +2,9 @@ from __future__ import annotations
 
 import pytest
 
-from pipeline.schema import GameRecord, Snapshot
+from pipeline.schema import Snapshot
 from pipeline.storage import load_snapshot, write_snapshot
-
-
-def game(game_pk: int, game_date: str) -> GameRecord:
-    return GameRecord(
-        game_pk,
-        game_date,
-        2026,
-        "Final",
-        f"{game_date}T23:10:00Z",
-        100,
-        "Away",
-        200,
-        "Home",
-    )
+from tests.factories import game
 
 
 def test_write_snapshot_removes_obsolete_month_partitions(tmp_path) -> None:

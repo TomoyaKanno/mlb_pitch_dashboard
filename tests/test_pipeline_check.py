@@ -1,43 +1,28 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
 
 import pytest
 
 from pipeline.check import check_persisted_snapshot
-from pipeline.schema import AppearanceRecord, FetchStateRecord, GameRecord, Snapshot
+from pipeline.schema import Snapshot
 from pipeline.storage import write_snapshot
 from pipeline.validation import SnapshotValidationError
-
-
-NOW = datetime(2026, 7, 20, 12, tzinfo=timezone.utc).isoformat()
+from tests.factories import AWAY, HOME, NOW, appearance, game, snapshot
 
 
 def valid_snapshot() -> Snapshot:
-    snapshot = Snapshot(season=2026)
-    snapshot.games[1] = GameRecord(
-        1, "2026-07-19", 2026, "Final", "2026-07-19T23:10:00Z",
-        100, "Away", 200, "Home",
+    played = game(1, "2026-07-19")
+    return snapshot(
+        [played],
+        [appearance(played, AWAY, 11, 88, started=True), appearance(played, HOME, 21, 91, started=True)],
     )
-    snapshot.fetch_state[1] = FetchStateRecord(1, "success", NOW, NOW, None, 1)
-    away = AppearanceRecord(
-        1, "2026-07-19", 2026, 100, "Away", 11, "Away Starter", 88,
-        True, 0, "SP", "official starter",
-    )
-    home = AppearanceRecord(
-        1, "2026-07-19", 2026, 200, "Home", 21, "Home Starter", 91,
-        True, 0, "SP", "official starter",
-    )
-    snapshot.appearances[away.key] = away
-    snapshot.appearances[home.key] = home
-    return snapshot
 
 
 def refresh_metadata() -> dict:
     return {
         "result": "complete",
-        "generated_at": NOW,
+        "generated_at": NOW.isoformat(),
         "api_calls": 2,
         "scheduled_games": 1,
         "games_requested": 1,
@@ -75,7 +60,7 @@ def test_check_rejects_content_changed_after_manifest_was_written(tmp_path):
 def test_check_rejects_same_length_content_tampering(tmp_path):
     write_snapshot(valid_snapshot(), refresh_metadata(), tmp_path)
     appearances = tmp_path / "seasons/2026/appearances/2026-07.jsonl"
-    appearances.write_text(appearances.read_text().replace("Away Starter", "Home Starter"))
+    appearances.write_text(appearances.read_text().replace("Pitcher 11", "Pitcher 12"))
 
     with pytest.raises(SnapshotValidationError, match="SHA-256 mismatch"):
         check_persisted_snapshot(tmp_path, 2026)

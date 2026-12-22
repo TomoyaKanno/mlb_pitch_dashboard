@@ -1,0 +1,92 @@
+"""Shared indexes over one validated season, so views never rescan it."""
+from __future__ import annotations
+
+from collections import defaultdict
+from collections.abc import Iterable
+from dataclasses import fields
+from datetime import date, timedelta
+from functools import cached_property
+
+from ..contract import Line
+from ..schema import REGULAR_SEASON, AppearanceRecord, GameRecord, NextGameRecord, RosterPitcherRecord, Snapshot
+
+LINE_FIELDS = tuple(item.name for item in fields(Line))
+
+
+def sum_line(rows: Iterable[AppearanceRecord]) -> dict[str, int]:
+    rows = list(rows)
+    return {name: sum(getattr(row, name) for row in rows) for name in LINE_FIELDS}
+
+
+def days_between(start: str, end: str) -> int:
+    return (date.fromisoformat(end) - date.fromisoformat(start)).days
+
+
+class SeasonFacts:
+    def __init__(self, snapshot: Snapshot) -> None:
+        self.season = snapshot.season
+        self.games = snapshot.games
+        self.next_games = snapshot.next_games
+        order = lambda row: (  # noqa: E731
+            row.game_date, snapshot.games[row.game_pk].game_datetime, row.game_pk, row.appearance_order,
+        )
+        self.appearances = sorted(snapshot.appearances.values(), key=order)
+        self.regular = [row for row in self.appearances if self.is_regular(row)]
+        self.by_game_team: dict[tuple[int, int], list[AppearanceRecord]] = defaultdict(list)
+        self.by_team: dict[int, list[AppearanceRecord]] = defaultdict(list)
+        self.by_pitcher: dict[int, list[AppearanceRecord]] = defaultdict(list)
+        for row in self.appearances:
+            self.by_game_team[(row.game_pk, row.team_id)].append(row)
+            self.by_team[row.team_id].append(row)
+            self.by_pitcher[row.pitcher_id].append(row)
+        self.roster_by_team: dict[int, dict[int, RosterPitcherRecord]] = defaultdict(dict)
+        self.roster_by_pitcher: dict[int, RosterPitcherRecord] = {}
+        for row in snapshot.roster_pitchers.values():
+            self.roster_by_team[row.team_id][row.pitcher_id] = row
+            self.roster_by_pitcher[row.pitcher_id] = row
+
+    def is_regular(self, row: AppearanceRecord) -> bool:
+        return self.games[row.game_pk].game_type == REGULAR_SEASON
+
+    @cached_property
+    def club_names(self) -> dict[int, str]:
+        """Latest published name of every club that has played."""
+        return {row.team_id: row.team_name for row in self.appearances}
+
+    def last_game(self, team_id: int) -> GameRecord:
+        """Latest available completed game, by MLB's scheduled start."""
+        return self.games[self.by_team[team_id][-1].game_pk]
+
+    def next_game(self, team_id: int) -> NextGameRecord | None:
+        return self.next_games.get(team_id)
+
+    def as_of_date(self, team_id: int) -> str:
+        """Day the recent-workload views look ahead from.
+
+        The Eastern schedule date captured by refresh, or the latest available
+        completed game when nothing is upcoming.
+        """
+        last, upcoming = self.last_game(team_id), self.next_game(team_id)
+        return max(last.game_date, upcoming.schedule_date) if upcoming else last.game_date
+
+    def window(self, team_id: int, days: int) -> list[str]:
+        """Calendar dates ending the day before the as-of date.
+
+        An off day therefore counts as rest. The window never ends before the
+        latest available completed game.
+        """
+        eve = date.fromisoformat(self.as_of_date(team_id)) - timedelta(days=1)
+        end = max(eve, date.fromisoformat(self.last_game(team_id).game_date))
+        return [(end - timedelta(days=offset)).isoformat() for offset in reversed(range(days))]
+
+    def opponent_id(self, row: AppearanceRecord) -> int:
+        game = self.games[row.game_pk]
+        return game.home_team_id if game.away_team_id == row.team_id else game.away_team_id
+
+    def current_team_id(self, pitcher_id: int) -> int:
+        roster = self.roster_by_pitcher.get(pitcher_id)
+        return roster.team_id if roster else self.by_pitcher[pitcher_id][-1].team_id
+
+    def pitcher_name(self, pitcher_id: int) -> str:
+        roster = self.roster_by_pitcher.get(pitcher_id)
+        return roster.pitcher_name if roster else self.by_pitcher[pitcher_id][-1].pitcher_name

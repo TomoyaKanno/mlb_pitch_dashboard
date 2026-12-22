@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import date
 
-from .schema import Snapshot
+from .schema import POSTSEASON, REGULAR_SEASON, Snapshot
 
 
 class SnapshotValidationError(ValueError):
@@ -52,6 +52,8 @@ def validate_snapshot(snapshot: Snapshot) -> None:
             errors.append(f"game dictionary key mismatch for {game_pk}")
         if game.season != snapshot.season:
             errors.append(f"game {game_pk} belongs to season {game.season}")
+        if game.game_type != REGULAR_SEASON and game.game_type not in POSTSEASON:
+            errors.append(f"game {game_pk} has unsupported type {game.game_type}")
         if game_pk not in snapshot.fetch_state:
             errors.append(f"game {game_pk} has no fetch state")
 
@@ -66,6 +68,10 @@ def validate_snapshot(snapshot: Snapshot) -> None:
             errors.append(f"appearance {key} disagrees with its game")
         if row.pitches <= 0:
             errors.append(f"appearance {key} has non-positive pitches")
+        if not 0 <= row.strikes <= row.pitches:
+            errors.append(f"appearance {key} has more strikes than pitches")
+        if row.earned_runs > row.runs or row.home_runs > row.hits:
+            errors.append(f"appearance {key} has an impossible pitching line")
         if row.adjusted_role not in {"SP", "RP"}:
             errors.append(f"appearance {key} has invalid adjusted role")
         if row.classification_reason == "unclassified":
@@ -83,10 +89,13 @@ def validate_snapshot(snapshot: Snapshot) -> None:
         if state.fetch_status == "success" and appearances_by_game[game_pk] == 0:
             errors.append(f"successful game {game_pk} has no appearances")
 
+    teams_by_game: dict[int, list[tuple[int, int]]] = defaultdict(list)
+    for game_team in by_game_team:
+        teams_by_game[game_team[0]].append(game_team)
     for game_pk, state in snapshot.fetch_state.items():
         if state.fetch_status != "success":
             continue
-        teams = [key for key in by_game_team if key[0] == game_pk]
+        teams = teams_by_game[game_pk]
         if len(teams) != 2:
             errors.append(f"successful game {game_pk} has {len(teams)} pitching teams")
         for game_team in teams:
@@ -104,3 +113,18 @@ def validate_snapshot(snapshot: Snapshot) -> None:
         if remainder > 0:
             preview += f"; and {remainder} more"
         raise SnapshotValidationError(preview)
+
+
+def snapshot_coverage(snapshot: Snapshot) -> dict[str, int]:
+    """Count scheduled games as current, stale (refetch failed), or missing."""
+    with_data = {row.game_pk for row in snapshot.appearances.values()}
+    statuses = [
+        snapshot.fetch_state[game_pk].fetch_status if game_pk in with_data else "missing"
+        for game_pk in snapshot.games
+    ]
+    return {
+        "scheduled_games": len(statuses),
+        "current_games": statuses.count("success"),
+        "stale_games": statuses.count("failed"),
+        "missing_games": statuses.count("missing"),
+    }
