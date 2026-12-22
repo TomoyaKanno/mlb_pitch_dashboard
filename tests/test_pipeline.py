@@ -3,65 +3,21 @@ from __future__ import annotations
 import asyncio
 import json
 from datetime import date, datetime, timezone
+from dataclasses import replace
 
 import pytest
 
-from pipeline.schema import AppearanceRecord, FetchStateRecord, GameRecord, NextGameRecord, Snapshot
+from pipeline.schema import FetchStateRecord, SeasonDates, Snapshot
 from pipeline.storage import load_snapshot
 from pipeline.update import games_to_refresh, refresh_skip_reason, scheduled_skip_reason, update_season
 from pipeline.validation import SnapshotValidationError
+from tests.factories import AWAY, HOME, NOW, appearance, boxscore as rows_for, game, next_game, roster
+
+DATES = SeasonDates("2026-03-25", "2026-09-27", "2026-10-28")
 
 
-NOW = datetime(2026, 7, 20, 12, tzinfo=timezone.utc)
-
-
-def game(game_pk: int, game_date: str) -> dict:
-    return {
-        "game_pk": game_pk,
-        "game_date": game_date,
-        "season": 2026,
-        "status": "Final",
-        "game_datetime": f"{game_date}T23:10:00Z",
-        "away_team_id": 100,
-        "away_team_name": "Away",
-        "home_team_id": 200,
-        "home_team_name": "Home",
-    }
-
-
-def boxscore(game_pk: int) -> list[dict]:
-    return [
-        {
-            "game_pk": game_pk,
-            "team_id": 100,
-            "team_name": "Away",
-            "pitcher_id": game_pk * 10 + 1,
-            "pitcher_name": "Away Starter",
-            "pitches": 82,
-            "official_started": True,
-            "appearance_order": 0,
-        },
-        {
-            "game_pk": game_pk,
-            "team_id": 100,
-            "team_name": "Away",
-            "pitcher_id": game_pk * 10 + 2,
-            "pitcher_name": "Away Reliever",
-            "pitches": 24,
-            "official_started": False,
-            "appearance_order": 1,
-        },
-        {
-            "game_pk": game_pk,
-            "team_id": 200,
-            "team_name": "Home",
-            "pitcher_id": game_pk * 10 + 3,
-            "pitcher_name": "Home Starter",
-            "pitches": 91,
-            "official_started": True,
-            "appearance_order": 0,
-        },
-    ]
+def boxscore(game_pk: int):
+    return rows_for(game(game_pk, {1: "2026-06-01", 2: "2026-06-02"}[game_pk]))
 
 
 class FakeClient:
@@ -79,6 +35,10 @@ class FakeClient:
     async def __aexit__(self, *_):
         return None
 
+    async def season_dates(self, season):
+        self.api_calls += 1
+        return DATES
+
     async def completed_games(self, season):
         self.api_calls += 1
         return self.schedule
@@ -87,15 +47,18 @@ class FakeClient:
         self.api_calls += 1
         return self.next_games
 
-    async def pitching_rosters(self, season):
+    async def team_pitching_roster(self, team_id, team_name):
         self.api_calls += 1
-        return self.rosters
+        return [row for row in self.rosters if row.team_id == team_id]
 
     async def boxscore_appearances(self, value):
         self.api_calls += 1
-        if value["game_pk"] in self.failures:
+        if value.game_pk in self.failures:
             raise RuntimeError("temporary MLB failure")
-        return self.boxes[value["game_pk"]]
+        return [
+            replace(row, game_date=value.game_date, game_pk=value.game_pk)
+            for row in self.boxes[value.game_pk]
+        ]
 
 
 def factory(schedule, boxes, failures=None, next_games=None, rosters=None):
@@ -116,7 +79,7 @@ def test_bootstrap_then_incremental_run_only_loads_schedule(tmp_path):
         )
     )
 
-    assert first.api_calls == 5
+    assert first.api_calls == 5  # dates, schedule, upcoming, two boxscores
     assert first.games_requested == 2
     assert second.api_calls == 3
     assert second.games_requested == 0
@@ -177,7 +140,7 @@ def test_first_failure_is_missing_and_successful_retry_becomes_current(tmp_path)
     assert failed_snapshot.appearances == {}
     assert failed_snapshot.fetch_state[1].fetch_status == "failed"
     assert failed_snapshot.fetch_state[1].last_success_at is None
-    assert failed_snapshot.fetch_state[1].last_error == "temporary MLB failure"
+    assert failed_snapshot.fetch_state[1].last_error == "RuntimeError: temporary MLB failure"
     assert failed_snapshot.fetch_state[1].attempt_count == 1
 
     recovered = asyncio.run(
@@ -237,50 +200,23 @@ def test_new_game_failure_is_partial_when_prior_games_remain_current(tmp_path):
 
 
 def test_refresh_plan_includes_missing_failed_and_recent_games():
-    games = [GameRecord.from_dict(game(1, "2026-06-01")), GameRecord.from_dict(game(2, "2026-07-19"))]
-    snapshot = Snapshot(season=2026)
-    snapshot.fetch_state[1] = FetchStateRecord(1, "failed", NOW.isoformat(), None, "x", 1)
-    snapshot.fetch_state[2] = FetchStateRecord(2, "success", NOW.isoformat(), NOW.isoformat(), None, 1)
-    snapshot.appearances[(2, 100, 21)] = AppearanceRecord(
-        2, "2026-07-19", 2026, 100, "Away", 21, "Pitcher", 10, True, 0, "SP", "official starter"
+    old, recent, failed, unseen = (
+        game(1, "2026-06-01"), game(2, "2026-07-19"), game(3, "2026-06-01"), game(4, "2026-06-01"),
     )
-
-    planned = games_to_refresh(games, snapshot, force=False, reconcile_days=7, as_of=NOW.date())
-    assert [row.game_pk for row in planned] == [1, 2]
-
-
-def test_force_refresh_includes_every_scheduled_game():
-    games = [
-        GameRecord.from_dict(game(1, "2026-06-01")),
-        GameRecord.from_dict(game(2, "2026-06-02")),
-    ]
+    games = [old, recent, failed, unseen]
     snapshot = Snapshot(season=2026)
-    for game_record in games:
-        snapshot.fetch_state[game_record.game_pk] = FetchStateRecord(
-            game_record.game_pk, "success", NOW.isoformat(), NOW.isoformat(), None, 1,
+    for row, status in ((old, "success"), (recent, "success"), (failed, "failed")):
+        snapshot.fetch_state[row.game_pk] = FetchStateRecord(
+            row.game_pk, status, NOW.isoformat(), NOW.isoformat(), None, 1,
         )
-        appearance_record = AppearanceRecord(
-            game_record.game_pk,
-            game_record.game_date,
-            2026,
-            100,
-            "Away",
-            game_record.game_pk * 10,
-            "Pitcher",
-            80,
-            True,
-            0,
-            "SP",
-            "official starter",
-        )
-        snapshot.appearances[appearance_record.key] = appearance_record
+        pitched = appearance(row, AWAY, 11, 80, started=True)
+        snapshot.appearances[pitched.key] = pitched
 
-    assert games_to_refresh(
-        games, snapshot, force=False, reconcile_days=0, as_of=NOW.date(),
-    ) == []
-    assert games_to_refresh(
-        games, snapshot, force=True, reconcile_days=0, as_of=NOW.date(),
-    ) == games
+    def planned(**options):
+        return games_to_refresh(games, snapshot, reconcile_days=7, as_of=NOW.date(), **options)
+
+    assert planned(force=False) == [recent, failed, unseen]
+    assert planned(force=True) == games
 
 
 def test_refresh_rejects_negative_reconciliation_window(tmp_path):
@@ -298,34 +234,8 @@ def test_refresh_rejects_negative_reconciliation_window(tmp_path):
 )
 def test_refresh_rejects_duplicate_upstream_records(tmp_path, duplicate, message):
     schedule = [game(1, "2026-06-01")]
-    next_games = [
-        {
-            "team_id": 100,
-            "team_name": "Away",
-            "game_pk": 2,
-            "game_date": "2026-06-02",
-            "game_datetime": "2026-06-02T23:10:00Z",
-            "opponent_id": 200,
-            "opponent_name": "Home",
-            "is_home": False,
-            "probable_pitcher_id": None,
-            "probable_pitcher_name": None,
-            "is_rest_day_today": False,
-            "schedule_date": "2026-06-01",
-        },
-    ]
-    rosters = [
-        {
-            "team_id": 100,
-            "team_name": "Away",
-            "pitcher_id": 11,
-            "pitcher_name": "Starter",
-            "depth_role": "SP",
-            "depth_order": 0,
-            "status_code": "A",
-            "status_description": "Active",
-        },
-    ]
+    next_games = [next_game(AWAY, "2026-06-02", schedule_date="2026-06-01")]
+    rosters = [roster(AWAY, 11, "SP")]
     if duplicate == "schedule":
         schedule *= 2
     elif duplicate == "next-games":
@@ -405,186 +315,113 @@ def test_schedule_regression_is_rejected_before_writing(tmp_path):
 
 
 
-def test_refresh_persists_next_game_with_optional_probable_starter(tmp_path):
-    schedule = [game(1, "2026-07-20")]
-    boxes = {1: boxscore(1)}
-    next_games = [
-        {
-            "team_id": 100,
-            "team_name": "Away",
-            "game_pk": 3,
-            "game_date": "2026-07-21",
-            "game_datetime": "2026-07-21T23:10:00Z",
-            "opponent_id": 200,
-            "opponent_name": "Home",
-            "is_home": False,
-            "probable_pitcher_id": 11,
-            "probable_pitcher_name": "Away Probable",
-            "is_rest_day_today": False,
-            "schedule_date": "2026-07-20",
-        },
-        {
-            "team_id": 200,
-            "team_name": "Home",
-            "game_pk": 3,
-            "game_date": "2026-07-21",
-            "game_datetime": "2026-07-21T23:10:00Z",
-            "opponent_id": 100,
-            "opponent_name": "Away",
-            "is_home": True,
-            "probable_pitcher_id": None,
-            "probable_pitcher_name": None,
-            "is_rest_day_today": False,
-            "schedule_date": "2026-07-20",
-        },
-    ]
+def test_refresh_persists_next_games_and_ignores_placeholder_clubs(tmp_path):
+    placeholder = next_game(5555, "2026-07-21", schedule_date="2026-07-20", opponent_id=AWAY)
+    ahead = next_game(
+        AWAY, "2026-07-21", schedule_date="2026-07-20",
+        probable_pitcher_id=11, probable_pitcher_name="Away Probable",
+    )
     asyncio.run(
         update_season(
-            2026,
-            tmp_path,
-            reconcile_days=0,
-            now=NOW,
-            client_factory=factory(schedule, boxes, next_games=next_games),
+            2026, tmp_path, reconcile_days=0, now=NOW,
+            client_factory=factory(
+                [game(1, "2026-06-01")], {1: boxscore(1)}, next_games=[ahead, placeholder],
+            ),
         )
     )
 
-    snapshot = load_snapshot(tmp_path, 2026)
-    assert snapshot.next_games[100] == NextGameRecord(
-        team_id=100,
-        team_name="Away",
-        game_pk=3,
-        game_date="2026-07-21",
-        game_datetime="2026-07-21T23:10:00Z",
-        opponent_id=200,
-        opponent_name="Home",
-        is_home=False,
-        probable_pitcher_id=11,
-        probable_pitcher_name="Away Probable",
-        is_rest_day_today=False,
-        schedule_date="2026-07-20",
-    )
-    assert snapshot.next_games[200].probable_pitcher_name is None
-    assert (tmp_path / "seasons/2026/next-games.json").exists()
+    assert load_snapshot(tmp_path, 2026).next_games == {AWAY: ahead}
 
 
-def test_refresh_persists_pitching_roster_depth_and_status(tmp_path):
-    schedule = [game(1, "2026-07-20")]
-    boxes = {1: boxscore(1)}
-    rosters = [
-        {
-            "team_id": 100,
-            "team_name": "Away",
-            "pitcher_id": 21,
-            "pitcher_name": "Away Reliever",
-            "depth_role": "RP",
-            "depth_order": 0,
-            "status_code": "A",
-            "status_description": "Active",
-        },
-        {
-            "team_id": 100,
-            "team_name": "Away",
-            "pitcher_id": 22,
-            "pitcher_name": "Away IL",
-            "depth_role": "RP",
-            "depth_order": 1,
-            "status_code": "D15",
-            "status_description": "Injured 15-Day",
-        },
-    ]
+def test_rosters_refresh_for_teams_still_playing_and_freeze_for_the_rest(tmp_path):
+    """Free agency must not rewrite the bullpen that finished a team's season."""
+    schedule, boxes = [game(1, "2026-06-01")], {1: boxscore(1)}
+    in_season = [roster(AWAY, 21, "RP"), roster(HOME, 31, "RP")]
+    winter = [roster(AWAY, 21, "RP", status="D15"), roster(HOME, 99, "RP")]
+
+    def refresh(rosters, teams):
+        asyncio.run(
+            update_season(
+                2026, tmp_path, reconcile_days=0, now=NOW,
+                client_factory=factory(
+                    schedule, boxes, rosters=rosters,
+                    next_games=[next_game(team, "2026-07-21", schedule_date="2026-07-20") for team in teams],
+                ),
+            )
+        )
+        return load_snapshot(tmp_path, 2026).roster_pitchers
+
+    assert set(refresh(in_season, [AWAY, HOME])) == {(AWAY, 21), (HOME, 31)}
+    after = refresh(winter, [AWAY])
+    assert after[(AWAY, 21)].status_code == "D15"
+    assert set(after) == {(AWAY, 21), (HOME, 31)}
+    assert refresh(winter, []) == after
+
+
+def test_postseason_games_keep_official_roles_and_never_need_review(tmp_path):
+    schedule = [game(1, "2026-06-01"), game(2, "2026-10-08", game_type="D")]
+    long_relief = appearance(schedule[1], AWAY, 50, 70)
     asyncio.run(
         update_season(
-            2026,
-            tmp_path,
-            reconcile_days=0,
-            now=NOW,
-            client_factory=factory(schedule, boxes, rosters=rosters),
+            2026, tmp_path, reconcile_days=0, now=NOW,
+            client_factory=factory(schedule, {1: boxscore(1), 2: [*boxscore(2)[::2], long_relief]}),
         )
     )
 
-    snapshot = load_snapshot(tmp_path, 2026)
-    assert snapshot.roster_pitchers[(100, 21)].depth_role == "RP"
-    assert snapshot.roster_pitchers[(100, 22)].status_code == "D15"
-    assert (tmp_path / "seasons/2026/roster-pitchers.json").exists()
-
-
-SEASON_START = date(2026, 3, 25)
-SEASON_END = date(2026, 9, 27)
+    row = load_snapshot(tmp_path, 2026).appearances[(2, AWAY, 50)]
+    assert (row.adjusted_role, row.classification_reason, row.needs_review) == (
+        "RP", "postseason official role", False,
+    )
 
 
 def skip_reason(today: date, manifest: dict | None, reconcile_days: int = 7) -> str | None:
-    return refresh_skip_reason(
-        today=today,
-        season_start=SEASON_START,
-        season_end=SEASON_END,
-        reconcile_days=reconcile_days,
-        manifest=manifest,
-    )
+    return refresh_skip_reason(today=today, dates=DATES, reconcile_days=reconcile_days, manifest=manifest)
 
 
 def manifest(result: str, generated_at: str) -> dict:
     return {"result": result, "generated_at": generated_at}
 
 
-def test_refresh_is_due_every_regular_season_day_and_idle_before_it():
-    complete = manifest("complete", "2026-10-06T15:58:04+00:00")
+def test_refresh_is_due_from_opening_day_through_the_world_series():
+    complete = manifest("complete", "2026-10-28T09:17:00+00:00")
 
     assert skip_reason(date(2026, 3, 24), None) == "regular season starts 2026-03-25"
-    assert skip_reason(SEASON_START, None) is None
-    assert skip_reason(SEASON_END, complete) is None
+    assert skip_reason(date(2026, 3, 25), None) is None
+    assert skip_reason(date(2026, 10, 28), complete) is None
 
 
 def test_refresh_continues_after_season_until_final_reconciliation_completes():
-    final_window_day = "2026-10-04T09:30:00+00:00"
-
-    # The final games remain inside the 7-day window through October 4 UTC.
-    assert skip_reason(date(2026, 10, 1), manifest("complete", "2026-10-01T09:30:00+00:00")) is None
-    assert skip_reason(date(2026, 10, 4), manifest("complete", "2026-10-03T09:30:00+00:00")) is None
-    assert skip_reason(date(2026, 10, 5), manifest("complete", final_window_day)) == (
-        "regular season ended 2026-09-27; complete snapshot reconciled on 2026-10-04"
+    # The final games remain inside the 7-day window through November 4 UTC.
+    assert skip_reason(date(2026, 11, 4), manifest("complete", "2026-11-03T09:30:00+00:00")) is None
+    assert skip_reason(date(2026, 11, 5), manifest("complete", "2026-11-04T09:30:00+00:00")) == (
+        "season ended 2026-10-28; complete snapshot reconciled on 2026-11-04"
     )
-    assert skip_reason(date(2026, 10, 5), manifest("complete", "2026-10-04T09:30:00+00:00"), reconcile_days=0)
 
 
-def test_refresh_catches_up_when_the_post_season_window_was_missed_or_incomplete():
-    # A scheduler outage leaves the last complete snapshot inside the window.
-    assert skip_reason(date(2026, 11, 2), manifest("complete", "2026-09-29T09:30:00+00:00")) is None
-    # A later run that retained stale or missing games is not a finished season.
-    assert skip_reason(date(2026, 11, 2), manifest("partial", "2026-10-20T09:30:00+00:00")) is None
-    assert skip_reason(date(2026, 11, 2), manifest("failed", "2026-10-20T09:30:00+00:00")) is None
-    assert skip_reason(date(2026, 11, 2), None) is None
-
-
-class SeasonDatesClient:
-    def __init__(self):
-        self.api_calls = 0
-
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, *_):
-        return None
-
-    async def regular_season_dates(self, season):
-        self.api_calls += 1
-        return SEASON_START, SEASON_END
+@pytest.mark.parametrize(
+    "stored",
+    [
+        None,
+        manifest("complete", "2026-10-29T09:30:00+00:00"),  # outage left it inside the window
+        manifest("partial", "2026-11-20T09:30:00+00:00"),
+        manifest("failed", "2026-11-20T09:30:00+00:00"),
+    ],
+)
+def test_refresh_catches_up_when_the_final_window_was_missed_or_incomplete(stored):
+    assert skip_reason(date(2026, 11, 22), stored) is None
 
 
 def test_scheduled_skip_reason_reads_persisted_manifest(tmp_path):
-    schedule = [game(1, "2026-09-27")]
-    finished = datetime(2026, 10, 4, 9, 30, tzinfo=timezone.utc)
-    asyncio.run(
-        update_season(2026, tmp_path, reconcile_days=7, now=finished, client_factory=factory(schedule, {1: boxscore(1)}))
-    )
+    finished = datetime(2026, 11, 4, 9, 30, tzinfo=timezone.utc)
+    clients = factory([game(1, "2026-06-01")], {1: boxscore(1)})
+    asyncio.run(update_season(2026, tmp_path, now=finished, client_factory=clients))
 
-    def check(now: datetime) -> str | None:
+    def check(now: datetime, data_dir=tmp_path) -> str | None:
         return asyncio.run(
-            scheduled_skip_reason(2026, tmp_path, reconcile_days=7, now=now, client_factory=SeasonDatesClient)
+            scheduled_skip_reason(2026, data_dir, reconcile_days=7, now=now, client_factory=clients)
         )
 
-    assert check(datetime(2026, 10, 6, 11, tzinfo=timezone.utc)) is not None
-    # 02:00 UTC on September 28 is still the final regular-season day in Eastern time.
-    assert check(datetime(2026, 9, 28, 2, tzinfo=timezone.utc)) is None
-    assert asyncio.run(
-        scheduled_skip_reason(2026, tmp_path / "empty", reconcile_days=7, now=finished, client_factory=SeasonDatesClient)
-    ) is None
+    assert check(datetime(2026, 11, 6, 11, tzinfo=timezone.utc)) is not None
+    # 02:00 UTC on October 29 is still World Series day in Eastern time.
+    assert check(datetime(2026, 10, 29, 2, tzinfo=timezone.utc)) is None
+    assert check(finished, tmp_path / "empty") is None

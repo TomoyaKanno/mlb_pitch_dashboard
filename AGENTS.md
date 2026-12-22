@@ -4,11 +4,13 @@ This repository is a refreshable MLB pitch-workload dashboard. Read `README.md`,
 
 ## Supported design
 
-- `observable/` is the only supported UI: a static Observable Framework site on GitHub Pages.
-- `pipeline/` owns MLB access, classification, persistence, validation, checking, and build-time export.
-- `main` contains human-maintained source. The orphan `dashboard-data` branch contains machine-managed validated snapshots and is never merged into `main`.
-- Pages output is an ephemeral Actions artifact. Never commit `observable/dist/`.
+- `web/` is the only supported UI: a static React and TypeScript app built with Vite and served by GitHub Pages.
+- `pipeline/` owns MLB access, classification, persistence, validation, checking, and build-time export. `pipeline/views/` builds each page's data.
+- `pipeline/contract.py` defines every file the browser loads. `web/src/contract.ts` is generated from it; never edit that file by hand.
+- `main` contains human-maintained source. The orphan `dashboard-data-v2` branch contains machine-managed validated snapshots and is never merged into `main`.
+- Pages output is an ephemeral Actions artifact. Never commit `web/dist/` or `web/public/data/`.
 - The browser makes no MLB data requests. Public CDN logos and portraits are permitted display assets.
+- Fonts, scripts and styles ship with the build. Nothing the site needs to render comes from a third-party CDN.
 
 Do not add a runtime backend, database, client-side refresh path, deployment target, credentialed integration, or automatic merge path without a concrete product need and explicit approval.
 
@@ -18,7 +20,7 @@ Favor durable structure over defensive volume. The supported refresh/build/deplo
 
 - Encode guarantees in types, required data shapes, and the dataflow. Code consuming a validated snapshot should trust those guarantees instead of rechecking them throughout export, build, and UI layers.
 - Validate an invariant at the boundary that owns it. Production checks are justified only for uncertainty that still exists at that boundary; repeating an upstream contract check is maintenance cost, not extra correctness.
-- There is one live application/data contract. Meaningful changes rebuild `dashboard-data`; do not retain parsers, defaults, migrations, or UI branches for obsolete shapes.
+- There is one live application/data contract. A snapshot schema change bumps `SCHEMA_VERSION` and builds a new data branch; do not retain parsers, defaults, migrations, or UI branches for obsolete shapes.
 - Handle domain failures that occur in the supported system, such as MLB request failures and partial snapshots. Do not add guards, fallback paths, abstractions, or configuration for hypothetical external callers, alternate pipelines, or legacy deployments.
 - Prefer a small design correction that removes an invalid state or obsolete branch. A fix that adds checks, wrappers, flags, or explanatory caveats should demonstrate that its complexity is cheaper than the reachable failure it prevents.
 - Review findings are leads, not obligations. Reproduce a claimed failure through the supported lifecycle and assess its likelihood and impact. Reject unreachable scenarios, stylistic churn, speculative flexibility, and technically true but immaterial nitpicks.
@@ -30,32 +32,33 @@ Documentation should explain architecture, durable semantics, operational choice
 
 1. Team total pitches equal both `official_sp + official_rp` and `adjusted_sp + adjusted_rp`.
 2. Official SP/RP is MLB's per-game `gamesStarted` value. Never infer it from order, pitch count, duration, or result.
-3. Role adjustment is conservative: openers pair with their bulk follower, ambiguous long relief stays RP with an auditable review reason, and reviewed per-season exceptions live in the strictly validated `config/role_overrides.json` (full rule: `docs/data-contract.md`).
+3. Role adjustment is conservative and covers the regular season only: openers pair with their bulk follower, ambiguous long relief stays RP with an auditable review reason, and reviewed per-season exceptions live in the strictly validated `config/role_overrides.json` (full rule: `docs/data-contract.md`).
 4. Failed refetches preserve last-known-good appearances as stale; first-time failures are missing. Neither may be silently reported current.
 5. Reject a completed-game schedule that loses a persisted game.
 6. Validate before writing and after reload. Manifest hashes and coverage counts are part of the contract.
 7. Production season comes from `config/dashboard.json`, never the current calendar year.
+8. Season totals, records and ERA are regular season only. Postseason work appears in recent views and is never mixed into them.
+9. Recent windows end the day before the as-of date, so off days count as rest.
+10. A club's roster freezes when it has no game ahead.
 
 ## Workflow boundaries
 
-- `Refresh dashboard data` is the sole automated writer to `dashboard-data` and refreshes incrementally by default.
+- `Refresh dashboard data` is the sole automated writer to the data branch and refreshes incrementally by default.
 - A failed refresh must not start deployment; a failed build must not replace the last successful Pages artifact.
 - Pull requests build the real-data artifact but never deploy. Do not path-filter that required PR workflow.
 - `workflow_run` handoffs and manual production runs remain restricted to `main`.
 - CI is read-only. Refresh receives contents-write only. Pages and id-token permissions belong only to the deployment job.
-- Changes under `pipeline/**` must continue to trigger the real-data Pages build.
+- Changes under `pipeline/**`, `web/**` and `config/` must continue to trigger the real-data Pages build.
+- The browser check runs on the same files that are deployed, before they are uploaded. Do not skip or soften it to get a deploy through.
 
 Nightly refresh is dispatched by an approved systemd timer on the operator's server (`ops/refresh-trigger/`, `docs/deployment.md`); GitHub cron is retired. The server's token may only dispatch Actions. Do not promise exact freshness: a refresh still depends on that machine being up. Any other scheduler is a new integration requiring approval.
 
-## Observable React boundary
+## Interface
 
-Observable renders TSX with its self-hosted npm React runtime. Hook-using components must import from `npm:react`:
-
-```ts
-import {useEffect, useMemo, useState} from "npm:react";
-```
-
-A bare `react` import creates a second runtime and can pass typecheck, tests, and build while failing in the browser. The TypeScript path mapping supplies declarations only; the compiled `_node/react` rejection is intentional.
+- Design for a phone in the morning first, then widen for desktop. The 14-day bullpen board is the only table allowed to scroll sideways.
+- Say what was counted, in plain words. Never imply fatigue, readiness or availability.
+- Colors are tokens at the top of `web/src/styles.css`, defined for light and dark. Purple means workload; do not reuse it for status.
+- `lib/workload.ts` holds the calculations done in the browser. Keep them pure and tested, and do everything else in `pipeline/views/`.
 
 ## Change discipline
 
@@ -77,25 +80,26 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-Static dashboard changes:
+Web app changes:
 
 ```bash
-cd observable
+cd web
 npm ci
 npm run typecheck
 npm test
-OBSERVABLE_TELEMETRY_DISABLE=true npm run build
+npm run build
 ```
 
-Loader, exporter, schema, validation, or deployment changes also require a build from `dashboard-data` and `python -m pipeline.verify_build --dist-dir observable/dist` with the expected season and data revision in the environment.
+Changes to the UI, exporter, schema, validation or deployment also need real data and the browser check:
 
-For UI or bundling changes, inspect the production-data build in a browser. At minimum verify:
+```bash
+python -m pipeline.export --data-dir <checkout of the data branch>
+cd web && npm run build && SMOKE_SCREENSHOTS=/tmp/shots npm run smoke
+```
 
-- Recent strain and Season leaders both render with 30-team production data.
-- Team selection, workload framing, role basis, per-game mode, and header sorting respond.
-- Team rows open timelines, player rows open history, and Role adjustment closes/disables row panels.
-- Recent/next-game, bullpen, starter-rest, team timeline, and player-history content render coherently.
-- Static images load and the browser console has no application errors.
+`npm run smoke` opens every page at phone size (light and dark) and desktop size. It fails on script errors, missing content, tables that do not fit, and pages wider than the screen. It cannot judge whether a page reads well, so look at the screenshots too.
+
+The current season may be over. Export with `--as-of` to see in-season screens, and check the moments your change affects: opening week, an off day, the All-Star break, or October.
 
 Exercise a real degraded state when the change affects one. Do not manufacture broad edge-state infrastructure for unrelated code.
 
@@ -105,8 +109,8 @@ Workflow changes require parsing the YAML and checking triggers, permissions, co
 
 - **Refresh failed:** inspect failed games and upstream HTTP behavior; keep the last Pages site.
 - **Partial snapshot:** distinguish stale retained data from missing games and keep that status visible.
-- **Build failed:** inspect snapshot reload and payload verification; never bypass integrity checks.
-- **Blank deployed page:** inspect console/network output, React runtime duplication, and asset paths.
+- **Build failed:** read the export or browser-check message; never bypass integrity checks.
+- **Blank deployed page:** inspect console and network output and asset paths.
 - **Old-looking data:** compare footer generation time and data revision with the latest refresh before forcing a full fetch.
 
 ## GitHub and pull-request handoff

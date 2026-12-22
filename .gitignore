@@ -4,10 +4,10 @@ __pycache__/
 .venv/
 .env
 
-# Node / Observable static site
+# Web app
 node_modules/
-observable/dist/
-observable/src/.observablehq/
+web/dist/
+web/public/data/
 
 # Local editor / agent tooling
 .claude/

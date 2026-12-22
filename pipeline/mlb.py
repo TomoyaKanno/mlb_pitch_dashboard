@@ -5,10 +5,20 @@ import os
 import random
 import time
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Awaitable, Callable
+from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 import httpx
+
+from .schema import (
+    POSTSEASON,
+    REGULAR_SEASON,
+    AppearanceRecord,
+    GameRecord,
+    NextGameRecord,
+    RosterPitcherRecord,
+    SeasonDates,
+)
 
 
 BASE_URL = "https://statsapi.mlb.com/api/v1"
@@ -19,6 +29,10 @@ BASE_URL = "https://statsapi.mlb.com/api/v1"
 # responses come back.
 DEFAULT_CONCURRENCY = int(os.getenv("MLB_CONCURRENCY", "8"))
 DEFAULT_RATE_LIMIT = float(os.getenv("MLB_RATE_LIMIT", "5"))
+# Every game that counts: the regular season and all four postseason rounds.
+GAME_TYPES = ",".join([REGULAR_SEASON, *sorted(POSTSEASON)])
+DEPTH_ROLES = {"SP": "SP", "CP": "CP", "P": "RP"}
+NOT_PLAYED = {"Postponed", "Cancelled", "Suspended"}
 MAX_ATTEMPTS = 4
 BACKOFF_BASE = 0.5
 SCHEDULE_TIME_ZONE = ZoneInfo("America/New_York")
@@ -70,7 +84,7 @@ class MLBClient:
         self._client = httpx.AsyncClient(
             base_url=BASE_URL,
             timeout=httpx.Timeout(30.0),
-            headers={"User-Agent": "personal-mlb-pitch-dashboard/0.1"},
+            headers={"User-Agent": "personal-mlb-pitch-dashboard/0.2"},
             limits=httpx.Limits(max_connections=concurrency, max_keepalive_connections=concurrency),
         )
 
@@ -119,62 +133,63 @@ class MLBClient:
                 pass
         return base + random.uniform(0, base * 0.25)
 
-    async def regular_season_dates(self, season: int) -> tuple[date, date]:
-        """Return MLB's official regular-season start and end dates.
+    async def season_dates(self, season: int) -> SeasonDates:
+        """Return MLB's official season boundaries.
 
-        MLB revises the end date when postponed games are made up, so this is
-        the authoritative season boundary rather than a fixed calendar guess.
+        MLB revises them when postponed games are made up, so this is the
+        authoritative calendar rather than a fixed guess.
         """
         payload = await self.get_json(f"/seasons/{season}", params={"sportId": 1})
         (entry,) = payload["seasons"]
-        return (
-            date.fromisoformat(entry["regularSeasonStartDate"]),
-            date.fromisoformat(entry["regularSeasonEndDate"]),
+        return SeasonDates(
+            regular_start=entry["regularSeasonStartDate"],
+            regular_end=entry["regularSeasonEndDate"],
+            postseason_end=entry["postSeasonEndDate"],
         )
 
-    async def completed_games(self, season: int) -> list[dict[str, Any]]:
+    async def completed_games(self, season: int) -> list[GameRecord]:
         today = eastern_today()
         end_date = today.isoformat() if season == today.year else f"{season}-11-15"
         payload = await self.get_json(
             "/schedule",
             params={
                 "sportId": 1,
-                "gameType": "R",
+                "gameTypes": GAME_TYPES,
                 "startDate": f"{season}-03-01",
                 "endDate": end_date,
             },
         )
-        games: dict[int, dict[str, Any]] = {}
+        games: dict[int, GameRecord] = {}
         for day in payload.get("dates", []):
             for game in day.get("games", []):
-                status = game.get("status", {})
+                status = game["status"]
                 official_date = game.get("officialDate") or day["date"]
                 if official_date > end_date:
                     continue
-                if status.get("abstractGameState") != "Final":
+                if status["abstractGameState"] != "Final" or status["detailedState"] in NOT_PLAYED:
                     continue
-                if status.get("detailedState") in {"Postponed", "Cancelled", "Suspended"}:
-                    continue
+                away, home = game["teams"]["away"], game["teams"]["home"]
                 game_pk = int(game["gamePk"])
-                away_team = game["teams"]["away"]["team"]
-                home_team = game["teams"]["home"]["team"]
-                games[game_pk] = {
-                    "game_pk": game_pk,
-                    "game_date": official_date,
-                    "season": season,
-                    "status": status.get("detailedState", "Final"),
-                    "game_datetime": str(game["gameDate"]),
-                    "away_team_id": int(away_team["id"]),
-                    "away_team_name": str(away_team["name"]),
-                    "home_team_id": int(home_team["id"]),
-                    "home_team_name": str(home_team["name"]),
-                }
+                games[game_pk] = GameRecord(
+                    game_pk=game_pk,
+                    game_date=official_date,
+                    season=season,
+                    game_type=str(game["gameType"]),
+                    status=str(status["detailedState"]),
+                    game_datetime=str(game["gameDate"]),
+                    away_team_id=int(away["team"]["id"]),
+                    away_team_name=str(away["team"]["name"]),
+                    away_score=int(away["score"]),
+                    home_team_id=int(home["team"]["id"]),
+                    home_team_name=str(home["team"]["name"]),
+                    home_score=int(home["score"]),
+                )
         return sorted(
             games.values(),
-            key=lambda item: (item["game_date"], item["game_datetime"], item["game_pk"]),
+            key=lambda game: (game.game_date, game.game_datetime, game.game_pk),
         )
 
-    async def upcoming_games(self, season: int) -> list[dict[str, Any]]:
+    async def upcoming_games(self, season: int) -> list[NextGameRecord]:
         """Return each team's earliest upcoming game plus today's schedule context.
 
         The rest-day flag is deliberately derived from the full schedule slate,
@@ -186,221 +201,137 @@ class MLBClient:
         if season != today.year:
             return []
         schedule_date = today.isoformat()
-        end_date = (today + timedelta(days=14)).isoformat()
         payload = await self.get_json(
             "/schedule",
             params={
                 "sportId": 1,
-                "gameType": "R",
+                "gameTypes": GAME_TYPES,
                 "startDate": schedule_date,
-                "endDate": end_date,
+                "endDate": (today + timedelta(days=14)).isoformat(),
                 "hydrate": "probablePitcher",
             },
         )
-        games_by_team: dict[int, dict[str, Any]] = {}
-        scheduled_today: set[int] = set()
-        for day in payload.get("dates", []):
-            for game in day.get("games", []):
-                game_date = game.get("officialDate") or day["date"]
-                teams = game.get("teams", {})
-                # Record the entire slate before excluding final or disrupted
-                # games from the "next game" candidate selection.
-                if game_date == schedule_date:
-                    for side in ("away", "home"):
-                        scheduled_today.add(int(teams[side]["team"]["id"]))
-
-                status = game.get("status", {})
-                if status.get("abstractGameState") == "Final":
-                    continue
-                if status.get("detailedState") in {"Postponed", "Cancelled", "Suspended"}:
-                    continue
-                game_pk = int(game["gamePk"])
-                game_datetime = str(game["gameDate"])
-                for side, opponent_side in (("away", "home"), ("home", "away")):
-                    team_payload = teams[side]
-                    team = team_payload["team"]
-                    opponent = teams[opponent_side]["team"]
-                    probable = team_payload.get("probablePitcher") or {}
-                    candidate = {
-                        "team_id": int(team["id"]),
-                        "team_name": str(team["name"]),
-                        "game_pk": game_pk,
-                        "game_date": game_date,
-                        "game_datetime": game_datetime,
-                        "opponent_id": int(opponent["id"]),
-                        "opponent_name": str(opponent["name"]),
-                        "is_home": side == "home",
-                        "probable_pitcher_id": (
-                            int(probable["id"]) if probable.get("id") is not None else None
-                        ),
-                        "probable_pitcher_name": (
-                            str(probable["fullName"]) if probable.get("fullName") else None
-                        ),
-                    }
-                    previous = games_by_team.get(candidate["team_id"])
-                    if previous is None or (
-                        candidate["game_date"],
-                        candidate["game_datetime"],
-                        candidate["game_pk"],
-                    ) < (
-                        previous["game_date"],
-                        previous["game_datetime"],
-                        previous["game_pk"],
-                    ):
-                        games_by_team[candidate["team_id"]] = candidate
-
-        for team_id, candidate in games_by_team.items():
-            candidate["is_rest_day_today"] = team_id not in scheduled_today
-            candidate["schedule_date"] = schedule_date
-        return sorted(games_by_team.values(), key=lambda item: item["team_name"])
-
-    async def pitching_rosters(self, season: int) -> list[dict[str, Any]]:
-        """Return pitching depth-chart order and full 40-man status per MLB team.
-
-        The 40-man roster is persisted whole — position players included — so
-        absence from these rows means a player left the team's 40-man scope,
-        not that an active position player pitched in mop-up relief.
-        Historical seasons return an empty list, matching upcoming-game behavior.
-        """
-        today = eastern_today()
-        if season != today.year:
-            return []
-
-        teams_payload = await self.get_json(
-            "/teams",
-            params={"sportId": 1, "season": season},
-        )
-        teams = [
-            {
-                "team_id": int(team["id"]),
-                "team_name": str(team.get("name") or f"Team {team['id']}"),
-            }
-            for team in teams_payload.get("teams", [])
-            if team.get("id") is not None
+        slate = [
+            (game.get("officialDate") or day["date"], game)
+            for day in payload.get("dates", [])
+            for game in day.get("games", [])
         ]
-        if not teams:
-            return []
-
-        async def fetch_team(team: dict[str, Any]) -> list[dict[str, Any]]:
-            team_id = int(team["team_id"])
-            team_name = str(team["team_name"])
-            depth_payload, forty_payload = await asyncio.gather(
-                self.get_json(
-                    f"/teams/{team_id}/roster",
-                    params={"rosterType": "depthChart"},
-                ),
-                self.get_json(
-                    f"/teams/{team_id}/roster",
-                    params={"rosterType": "40Man"},
-                ),
-            )
-            merged: dict[int, dict[str, Any]] = {}
-
-            def upsert(
-                row: dict[str, Any],
-                *,
-                depth_role: str | None,
-                depth_order: int | None,
-                replace_depth: bool,
-            ) -> None:
-                person = row.get("person") or {}
-                pitcher_id = person.get("id")
-                if pitcher_id is None:
-                    return
-                pitcher_id = int(pitcher_id)
-                status = row.get("status") or {}
-                status_code = str(status.get("code") or "UNK")
-                status_description = str(status.get("description") or status_code)
-                pitcher_name = str(person.get("fullName") or f"Player {pitcher_id}")
-                previous = merged.get(pitcher_id)
-                if previous is None:
-                    merged[pitcher_id] = {
-                        "team_id": team_id,
-                        "team_name": team_name,
-                        "pitcher_id": pitcher_id,
-                        "pitcher_name": pitcher_name,
-                        "depth_role": depth_role,
-                        "depth_order": depth_order,
-                        "status_code": status_code,
-                        "status_description": status_description,
-                    }
-                    return
-                previous["pitcher_name"] = pitcher_name
-                previous["status_code"] = status_code
-                previous["status_description"] = status_description
-                if replace_depth:
-                    previous["depth_role"] = depth_role
-                    previous["depth_order"] = depth_order
-
-            depth_order = 0
-            for row in depth_payload.get("roster", []):
-                position = row.get("position") or {}
-                abbrev = str(position.get("abbreviation") or "")
-                if abbrev == "SP":
-                    role = "SP"
-                elif abbrev == "CP":
-                    role = "CP"
-                elif abbrev == "P":
-                    role = "RP"
-                else:
+        scheduled_today = {
+            int(game["teams"][side]["team"]["id"])
+            for game_date, game in slate
+            if game_date == schedule_date
+            for side in ("away", "home")
+        }
+        next_games: dict[int, NextGameRecord] = {}
+        for game_date, game in sorted(
+            slate, key=lambda item: (item[0], item[1]["gameDate"], item[1]["gamePk"])
+        ):
+            status = game["status"]
+            if status["abstractGameState"] == "Final" or status["detailedState"] in NOT_PLAYED:
+                continue
+            for side, opponent_side in (("away", "home"), ("home", "away")):
+                team = game["teams"][side]["team"]
+                team_id = int(team["id"])
+                if team_id in next_games:
                     continue
-                upsert(row, depth_role=role, depth_order=depth_order, replace_depth=True)
-                depth_order += 1
+                opponent = game["teams"][opponent_side]["team"]
+                probable = game["teams"][side].get("probablePitcher") or {}
+                next_games[team_id] = NextGameRecord(
+                    team_id=team_id,
+                    team_name=str(team["name"]),
+                    game_pk=int(game["gamePk"]),
+                    game_date=game_date,
+                    game_type=str(game["gameType"]),
+                    game_datetime=str(game["gameDate"]),
+                    opponent_id=int(opponent["id"]),
+                    opponent_name=str(opponent["name"]),
+                    is_home=side == "home",
+                    probable_pitcher_id=int(probable["id"]) if probable.get("id") else None,
+                    probable_pitcher_name=probable.get("fullName") or None,
+                    is_rest_day_today=team_id not in scheduled_today,
+                    schedule_date=schedule_date,
+                )
+        return sorted(next_games.values(), key=lambda item: item.team_name)
 
-            for row in forty_payload.get("roster", []):
-                upsert(row, depth_role=None, depth_order=None, replace_depth=False)
+    async def team_pitching_roster(self, team_id: int, team_name: str) -> list[RosterPitcherRecord]:
+        """Return one team's pitching depth-chart order and full 40-man status.
 
-            return sorted(
-                merged.values(),
-                key=lambda item: (
-                    item["depth_order"] is None,
-                    item["depth_order"] if item["depth_order"] is not None else 10**9,
-                    item["pitcher_name"],
-                ),
+        The 40-man roster is kept whole — position players included — so absence
+        from these rows means a player left the team's 40-man scope, not that an
+        active position player pitched in mop-up relief. MLB serves only the
+        current depth chart, so these rows cannot be rebuilt for a past date.
+        """
+        depth_payload, forty_payload = await asyncio.gather(
+            self.get_json(f"/teams/{team_id}/roster", params={"rosterType": "depthChart"}),
+            self.get_json(f"/teams/{team_id}/roster", params={"rosterType": "40Man"}),
+        )
+        depth_rows = [
+            row for row in depth_payload["roster"] if row["position"]["abbreviation"] in DEPTH_ROLES
+        ]
+        # A swingman can be listed twice; his last listing is his depth role.
+        depth: dict[int, tuple[str, int]] = {
+            int(row["person"]["id"]): (DEPTH_ROLES[row["position"]["abbreviation"]], order)
+            for order, row in enumerate(depth_rows)
+        }
+        people = {int(row["person"]["id"]): row for row in depth_rows}
+        # The 40-man row is the fresher status when a pitcher appears in both.
+        people.update({int(row["person"]["id"]): row for row in forty_payload["roster"]})
+        return [
+            RosterPitcherRecord(
+                team_id=team_id,
+                team_name=team_name,
+                pitcher_id=pitcher_id,
+                pitcher_name=str(row["person"]["fullName"]),
+                depth_role=depth.get(pitcher_id, (None, None))[0],
+                depth_order=depth.get(pitcher_id, (None, None))[1],
+                status_code=str(row["status"]["code"]),
+                status_description=str(row["status"]["description"]),
             )
+            for pitcher_id, row in people.items()
+        ]
 
-        team_rows = await asyncio.gather(*(fetch_team(team) for team in teams))
-        result: list[dict[str, Any]] = []
-        for rows in team_rows:
-            result.extend(rows)
-        return result
-
-    async def boxscore_appearances(self, game: dict[str, Any]) -> list[dict[str, Any]]:
-        payload = await self.get_json(f"/game/{game['game_pk']}/boxscore")
-        appearances: list[dict[str, Any]] = []
+    async def boxscore_appearances(self, game: GameRecord) -> list[AppearanceRecord]:
+        payload = await self.get_json(f"/game/{game.game_pk}/boxscore")
+        appearances: list[AppearanceRecord] = []
         for side in ("away", "home"):
-            team_payload = payload.get("teams", {}).get(side, {})
-            team = team_payload.get("team", {})
-            team_id = int(team.get("id", 0))
-            team_name = team.get("name", side.title())
-            players = team_payload.get("players", {})
-            for order, pitcher_id in enumerate(team_payload.get("pitchers", [])):
-                player = players.get(f"ID{pitcher_id}", {})
-                pitching = player.get("stats", {}).get("pitching", {})
-                pitches = int(pitching.get("numberOfPitches") or 0)
+            team = payload["teams"][side]
+            for order, pitcher_id in enumerate(team["pitchers"]):
+                player = team["players"][f"ID{pitcher_id}"]
+                line = player["stats"]["pitching"]
+                pitches = int(line.get("numberOfPitches") or 0)
                 if pitches <= 0:
                     continue
-                person = player.get("person", {})
                 appearances.append(
-                    {
-                        "game_pk": game["game_pk"],
-                        "team_id": team_id,
-                        "team_name": team_name,
-                        "pitcher_id": int(pitcher_id),
-                        "pitcher_name": person.get("fullName", f"Player {pitcher_id}"),
-                        "pitches": pitches,
-                        "official_started": int(pitching.get("gamesStarted") or 0) > 0,
-                        "appearance_order": order,
-                    }
+                    AppearanceRecord(
+                        game_pk=game.game_pk,
+                        game_date=game.game_date,
+                        season=game.season,
+                        team_id=int(team["team"]["id"]),
+                        team_name=str(team["team"]["name"]),
+                        pitcher_id=int(pitcher_id),
+                        pitcher_name=str(player["person"]["fullName"]),
+                        official_started=int(line.get("gamesStarted") or 0) > 0,
+                        appearance_order=order,
+                        pitches=pitches,
+                        strikes=int(line["strikes"]),
+                        outs=int(line["outs"]),
+                        batters_faced=int(line["battersFaced"]),
+                        hits=int(line["hits"]),
+                        runs=int(line["runs"]),
+                        earned_runs=int(line["earnedRuns"]),
+                        walks=int(line["baseOnBalls"]),
+                        strikeouts=int(line["strikeOuts"]),
+                        home_runs=int(line["homeRuns"]),
+                    )
                 )
         return appearances
 
 
 async def fetch_game_batch(
     client: MLBClient,
-    games: list[dict[str, Any]],
-    on_result: Callable[[dict[str, Any], list[dict[str, Any]]], Awaitable[None]],
-) -> list[tuple[dict[str, Any], str]]:
+    games: list[GameRecord],
+    on_result: Callable[[GameRecord, list[AppearanceRecord]], None],
+) -> list[tuple[GameRecord, str]]:
     """Fetch boxscores concurrently, isolating per-game failures.
 
     A single game whose request exhausts its retries must not abort the whole
@@ -411,22 +342,22 @@ async def fetch_game_batch(
     """
 
     async def fetch_one(
-        game: dict[str, Any],
-    ) -> tuple[dict[str, Any], list[dict[str, Any]] | None, Exception | None]:
+        game: GameRecord,
+    ) -> tuple[GameRecord, list[AppearanceRecord] | None, Exception | None]:
         try:
             return game, await client.boxscore_appearances(game), None
         except Exception as exc:  # network/HTTP/parse errors for this game only
             return game, None, exc
 
-    failures: list[tuple[dict[str, Any], str]] = []
+    failures: list[tuple[GameRecord, str]] = []
     tasks = [asyncio.create_task(fetch_one(game)) for game in games]
     try:
         for task in asyncio.as_completed(tasks):
             game, appearances, error = await task
-            if error is not None:
-                failures.append((game, str(error)))
+            if appearances is None:
+                failures.append((game, f"{type(error).__name__}: {error}"))
                 continue
-            await on_result(game, appearances)
+            on_result(game, appearances)
     finally:
         for task in tasks:
             if not task.done():

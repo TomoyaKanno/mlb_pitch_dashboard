@@ -1,96 +1,25 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import datetime, timezone
 from typing import Callable
 
 import pytest
 
-from pipeline.schema import (
-    AppearanceRecord,
-    FetchStateRecord,
-    GameRecord,
-    NextGameRecord,
-    RosterPitcherRecord,
-    Snapshot,
-)
+from pipeline.schema import Snapshot
 from pipeline.validation import SnapshotValidationError, validate_snapshot
+from tests.factories import AWAY, HOME, appearance, game, next_game, roster, snapshot
 
-
-NOW = datetime(2026, 7, 20, 12, tzinfo=timezone.utc).isoformat()
 Mutation = Callable[[Snapshot], None]
 
 
 def valid_snapshot() -> Snapshot:
-    snapshot = Snapshot(season=2026)
-    snapshot.games[1] = GameRecord(
-        1,
-        "2026-07-19",
-        2026,
-        "Final",
-        "2026-07-19T23:10:00Z",
-        100,
-        "Away",
-        200,
-        "Home",
+    played = game(1, "2026-07-19")
+    return snapshot(
+        [played],
+        [appearance(played, AWAY, 11, 88, started=True), appearance(played, HOME, 21, 91, started=True)],
+        next_games=[next_game(AWAY, "2026-07-21", schedule_date="2026-07-20", is_rest_day_today=False)],
+        rosters=[roster(AWAY, 11, "SP")],
     )
-    snapshot.fetch_state[1] = FetchStateRecord(1, "success", NOW, NOW, None, 1)
-    away = AppearanceRecord(
-        1,
-        "2026-07-19",
-        2026,
-        100,
-        "Away",
-        11,
-        "Away Starter",
-        88,
-        True,
-        0,
-        "SP",
-        "official starter",
-    )
-    home = AppearanceRecord(
-        1,
-        "2026-07-19",
-        2026,
-        200,
-        "Home",
-        21,
-        "Home Starter",
-        91,
-        True,
-        0,
-        "SP",
-        "official starter",
-    )
-    snapshot.appearances[away.key] = away
-    snapshot.appearances[home.key] = home
-    snapshot.next_games[100] = NextGameRecord(
-        100,
-        "Away",
-        2,
-        "2026-07-21",
-        "2026-07-21T23:10:00Z",
-        200,
-        "Home",
-        False,
-        None,
-        None,
-        False,
-        "2026-07-20",
-    )
-    roster = RosterPitcherRecord(
-        100,
-        "Away",
-        11,
-        "Away Starter",
-        "SP",
-        0,
-        "A",
-        "Active",
-    )
-    snapshot.roster_pitchers[roster.key] = roster
-    return snapshot
 
 
 def _replace(mapping: dict, key, **changes) -> None:
@@ -112,20 +41,7 @@ def _fetch_state_references_missing_game(snapshot: Snapshot) -> None:
 
 
 def _duplicate_appearance_order(snapshot: Snapshot) -> None:
-    row = AppearanceRecord(
-        1,
-        "2026-07-19",
-        2026,
-        100,
-        "Away",
-        12,
-        "Away Reliever",
-        20,
-        False,
-        0,
-        "RP",
-        "official reliever",
-    )
+    row = appearance(snapshot.games[1], AWAY, 12, 20, order=0)
     snapshot.appearances[row.key] = row
 
 
@@ -236,6 +152,21 @@ def _duplicate_appearance_order(snapshot: Snapshot) -> None:
             lambda snapshot: _replace(snapshot.appearances, (1, 100, 11), pitches=0),
             "non-positive pitches",
             id="appearance-pitches",
+        ),
+        pytest.param(
+            lambda snapshot: _replace(snapshot.appearances, (1, 100, 11), strikes=89),
+            "more strikes than pitches",
+            id="appearance-strikes",
+        ),
+        pytest.param(
+            lambda snapshot: _replace(snapshot.appearances, (1, 100, 11), earned_runs=2),
+            "impossible pitching line",
+            id="appearance-line",
+        ),
+        pytest.param(
+            lambda snapshot: _replace(snapshot.games, 1, game_type="S"),
+            "unsupported type S",
+            id="game-type",
         ),
         pytest.param(
             lambda snapshot: _replace(snapshot.appearances, (1, 100, 11), adjusted_role="BULK"),

@@ -47,7 +47,7 @@ jobs:
 
     defaults:
       run:
-        working-directory: observable
+        working-directory: web
 
     steps:
       - name: Check out repository
@@ -60,17 +60,17 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: observable/package-lock.json
+          cache-dependency-path: web/package-lock.json
 
-      - name: Install static-site dependencies
+      - name: Install web dependencies
         run: npm ci
 
-      - name: Type-check static-site components
+      - name: Type-check
         run: npm run typecheck
 
-      - name: Run static-site tests
+      - name: Run web tests
         run: npm test
 
-      - name: Build static site from fixture
+      - name: Build
         run: npm run build
 

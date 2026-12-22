@@ -21,7 +21,7 @@ on:
         default: "7"
         type: string
       only_when_due:
-        description: "Skip outside MLB's regular season once its final reconciliation is complete (set by the nightly trigger)"
+        description: "Skip outside MLB's season once its final reconciliation is complete (set by the nightly trigger)"
         required: true
         default: false
         type: boolean
@@ -29,13 +29,18 @@ on:
 permissions:
   contents: write
 
+env:
+  # One branch per snapshot schema; bump with pipeline.schema.SCHEMA_VERSION
+  # here and in deploy-pages.yml.
+  DATA_BRANCH: dashboard-data-v2
+
 concurrency:
   group: dashboard-data-refresh
   cancel-in-progress: false
 
 jobs:
   refresh:
-    # The nightly trigger dispatches main; never let another selected ref write dashboard-data.
+    # The nightly trigger dispatches main; never let another selected ref write data.
     if: github.ref == 'refs/heads/main'
     name: Validate and persist snapshot
     runs-on: ubuntu-latest
@@ -81,10 +86,8 @@ jobs:
           echo "RECONCILE_DAYS=$RECONCILE_INPUT" >> "$GITHUB_ENV"
           echo "DATA_DIR=$GITHUB_WORKSPACE/dashboard-data" >> "$GITHUB_ENV"
 
-      - name: Prepare dashboard-data worktree
+      - name: Prepare data worktree
         working-directory: source
-        env:
-          DATA_BRANCH: dashboard-data
         run: |
           git fetch --no-tags origin "+refs/heads/$DATA_BRANCH:refs/remotes/origin/$DATA_BRANCH"
           git worktree add --detach "$DATA_DIR" "refs/remotes/origin/$DATA_BRANCH"
@@ -104,8 +107,8 @@ jobs:
           if [[ "$FORCE_REFRESH" == "true" ]]; then
             args+=(--force)
           fi
-          # The nightly trigger idles outside MLB's official regular season once
-          # its final reconciliation is complete; ad hoc runs always refresh.
+          # The nightly trigger idles from the end of the postseason, once its final
+          # reconciliation is complete, to opening day; ad hoc runs always refresh.
           if [[ "$ONLY_WHEN_DUE" == "true" ]]; then
             args+=(--only-when-due)
           fi
@@ -116,8 +119,6 @@ jobs:
         run: python -m pipeline.check --season "$SEASON" --data-dir "$DATA_DIR"
 
       - name: Commit validated data
-        env:
-          DATA_BRANCH: dashboard-data
         run: |
           git -C "$DATA_DIR" config user.name "github-actions[bot]"
           git -C "$DATA_DIR" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -135,7 +136,7 @@ jobs:
           {
             echo "## Dashboard data refresh"
             echo "- Season: $SEASON"
-            echo "- Data branch: dashboard-data"
+            echo "- Data branch: $DATA_BRANCH"
             if [[ -f "$RUNNER_TEMP/refresh-summary.json" ]]; then
               echo "- Refresh output:"
               echo '```json'

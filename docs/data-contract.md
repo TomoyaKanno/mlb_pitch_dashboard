@@ -1,81 +1,99 @@
-# Durable data contract
+# Data contract
 
-The refresh pipeline writes normalized season snapshots for a later static-site build. They are source data, not compiled Pages output.
+There are two contracts: the snapshots on the data branch, and the JSON files the site loads. Each has one definition in code.
 
-```bash
-python -m pipeline.update --season 2026 --data-dir ./dashboard-data
-```
+| Contract | Definition |
+| --- | --- |
+| Snapshot records | `pipeline/schema.py` |
+| Site files | `pipeline/contract.py`, which generates `web/src/contract.ts` |
 
-An empty directory bootstraps the season. Later runs fetch missing games, prior failures, and games inside the reconciliation window; `--force` intentionally refetches every completed game.
-
-## Storage layout
+## Snapshots
 
 ```text
-dashboard-data/
-  seasons/
-    2026/
-      games/2026-03.jsonl
-      appearances/2026-03.jsonl
-      fetch-state.json
-      next-games.json
-      roster-pitchers.json
-      manifest.json
+seasons/2026/
+  games/2026-03.jsonl
+  appearances/2026-03.jsonl
+  fetch-state.json
+  next-games.json
+  roster-pitchers.json
+  manifest.json
 ```
 
-Game and appearance records are partitioned monthly to keep machine-generated diffs small. Fetch state, upcoming schedules, and pitching roster context are stored separately from completed-game facts. The manifest records the schema version, coverage, API-call and failure counts, and SHA-256 hash of every data file.
+Games and appearances are split by month to keep diffs small. The manifest records the schema version, season dates, coverage, failure counts and a SHA-256 hash of every other file.
 
-The repository supports one current contract. Required files and fields are read directly; there are no compatibility paths for old snapshots because source and data are deployed together. A meaningful contract change must rebuild `dashboard-data` through the validated refresh workflow.
+**One branch per schema version.** `SCHEMA_VERSION` 2 lives on `dashboard-data-v2`. Code reads exactly one version and has no compatibility paths. A schema change bumps `SCHEMA_VERSION`, builds a new branch, and points `refresh-data.yml` and `deploy-pages.yml` at it in the same pull request. That request is then tested against the new data while the live site keeps using the old branch. Version 1 is `dashboard-data`; nothing writes to it anymore.
 
-## Core semantics
+### Games
 
-- A team's pitches equal both `official_sp + official_rp` and `adjusted_sp + adjusted_rp`.
-- Official SP/RP is MLB's per-game `gamesStarted` designation. A short or ineffective official start remains SP.
-- Role adjustment is conservative and auditable. A classified relief-dominant opener pairs with its follower, who adjusts to SP as the planned bulk man; other ambiguous long relief remains RP with `needs_review`. `config/role_overrides.json` is keyed by season: each season entry holds an `overrides` map of reviewed per-appearance exceptions (`game_pk:pitcher_id` → `{role, reason}`) plus a `reviewed_through` date marking the last manual flag review. The file is the audited record of review decisions, so it is validated strictly — a malformed entry fails the load, and an override key that matches no persisted appearance in the refreshed season fails the refresh, never a silent no-op. Refresh records the marker in the snapshot manifest, and export reads it from there as `role_reviewed_through`, so the displayed marker always describes the classifications actually persisted — a config edit alone never changes it. Manifests written before the marker existed, including frozen historical seasons, simply have none. A manual override on an opener does not cascade to its follower — reviewers set both halves of an overridden game explicitly.
-- Every scheduled completed game is current, stale, or missing. A snapshot is complete only when all are current.
-- A failed refetch preserves prior appearances as stale. A first-time failure is missing and is retried on the next refresh.
-- A completed-game schedule that loses a previously persisted game is rejected.
-- In-memory validation runs before writing; persisted reload then verifies structure, coverage, arithmetic, and manifest hashes before commit.
+Completed regular-season and postseason games (`R`, and `F`, `D`, `L`, `W` by round) with final scores. Every scheduled completed game is one of:
 
-For the current calendar season, `roster-pitchers.json` combines MLB pitching depth-chart order with each team's full 40-man roster — position players included, since any of them can be pressed into mop-up relief. Depth roles are `SP`, `RP`, or closer `CP`; 40-man-only rows keep a null depth role. Status `A` is active; every other status becomes a compact availability badge for bullpen context. Historical seasons keep the required roster file empty and skip live roster/upcoming-game fetches.
+- **current**: the last fetch worked;
+- **stale**: a refetch failed, so the previous numbers are kept;
+- **missing**: it has never loaded, and is retried on the next refresh.
 
-## Browser exports
+A snapshot is `complete` only when every game is current. A schedule that loses a game already saved is rejected.
 
-`pipeline.export` turns a validated snapshot into three build-time read models:
+### Appearances
 
-| Artifact | Contents |
+One row per pitcher per game with his full line: pitches, strikes, outs, batters faced, hits, runs, earned runs, walks, strikeouts and home runs. Innings are stored as outs so they add up.
+
+### Rosters
+
+`roster-pitchers.json` combines the pitching depth chart (`SP`, `RP`, closer `CP`) with the full 40-man roster. Position players are included because any of them can pitch in a blowout. Status `A` is active; anything else becomes an availability badge.
+
+Rosters refresh only for clubs with a game ahead. A club whose season is over keeps its last in-season roster, so winter signings never rewrite the bullpen that finished the year. Seasons bootstrapped after they ended have no roster and show no badges.
+
+## Starter and bullpen roles
+
+- **Official** is MLB's `gamesStarted` for that game. It is never inferred from order, pitch count, length or results.
+- **Adjusted** changes regular-season games only when the evidence is strong. An opener counts as bullpen, and the bulk pitcher behind him counts as a starter. `pipeline/classify.py` holds the thresholds, and the Roles page explains them.
+- **Long relief without that evidence** stays bullpen and is flagged for review.
+- **Postseason games** always keep the official role and never influence a regular-season decision.
+
+For every team, `official_sp + official_rp` and `adjusted_sp + adjusted_rp` both equal total pitches.
+
+`config/role_overrides.json` records decisions made by hand, by season:
+
+```json
+"overrides": {"777001:123456": {"role": "SP", "reason": "Planned bulk outing behind an opener"}},
+"reviewed_through": "2026-08-08"
+```
+
+Keys are `game_pk:pitcher_id`. A malformed entry, or a key that matches no saved appearance, fails the refresh. An override on an opener does not change the pitcher behind him; set both. `reviewed_through` is the last game date whose flags were reviewed. Refresh saves it with the snapshot, so changes to this file show on the site after the next refresh.
+
+## Site files
+
+| File | Contents |
 | --- | --- |
-| Season dashboard | Team totals, top-30 pitchers, team top-five usage by role framing, latest and next games, bullpen windows, and starter-rest context |
-| Team timeseries | Daily team increments and game-grain complete games |
-| Player history | Current top-30 pitchers across the selected season and three completed predecessors |
+| `meta.json` | Season, generation time, coverage, season dates, clubs and favorites |
+| `teams/<abbr>.json` | Last and next game, 14-day bullpen board, rotation and season staff |
+| `bullpens.json` | Relief pitches by day for all 30 clubs |
+| `season.json`, `trends.json` | Team totals, complete games, and daily counts behind the trend charts |
+| `pitchers.json`, `pitchers/<id>.json` | Everyone's season line; one pitcher's outings and four-season comparison |
+| `reviews.json` | Role decisions and flagged outings |
 
-These payloads are intentionally smaller than the durable snapshot. The browser receives only what the UI renders and never receives a full appearance corpus.
+After editing `pipeline/contract.py`, regenerate the TypeScript. A test fails if the two differ.
 
-### Season and player totals
+```bash
+python -m pipeline.contract > web/src/contract.ts
+```
 
-Player totals follow `pitcher_id` across teams, so pre-trade appearances remain included. Current roster context supplies the displayed team when present; otherwise the latest appearance does. The current-season history total must equal the corresponding top-30 total.
+### Dates and windows
 
-Historical player series are sparse daily increments normalized to regular-season day zero. A season with no MLB appearances is exported as an explicit zero rather than omitted. Completed prior seasons retain both at-this-point and full-season totals; the active season has no full-season comparison.
+- **As-of date.** Recent views look ahead from the Eastern schedule date of the refresh. When a club has nothing scheduled, they look from its last game.
+- **Windows end the day before the as-of date.** An off day therefore counts as rest: a reliever who threw Sunday shows nothing for Monday when his club was idle. Doubleheaders add up within a date.
+- **Days of rest** are full days off since a starter's last official start, for any club. Relief thrown since then is shown beside the rest, not subtracted from it.
 
-Each team has top-five pitcher lists for total, official SP/RP, and adjusted SP/RP workload. Classification is per appearance, so a swingman may appear in both role lists.
+### Bullpen board
 
-### Team timelines and games
+- **Active relievers** are on the depth chart and always listed, even with no pitches.
+- **Also pitched in relief** covers other active pitchers who relieved or opened in the window.
+- **No longer active** covers injured, optioned or departed arms, listed only for work inside the window. `Gone` means the pitcher is not on the club's 40-man roster.
 
-Daily timeseries metrics and game counts must sum to the season team row. Cumulative charts are prefix sums of those increments. Complete games remain at `(game_pk, team_id)` grain so a doubleheader cannot hide one inside a calendar-day total.
+Counts include everything a listed arm threw for the club, starts included; an `S` marks a start. League bullpen totals use adjusted roles, so openers count and planned bulk pitchers do not.
 
-The latest available completed game is chosen from persisted appearances by MLB's scheduled `gameDate`, not `game_pk`, and carries the full matchup. On a partial snapshot this wording matters: the export does not imply that a missing newer game was fetched. Pitchers retain MLB appearance order.
+### Season numbers
 
-The next-game export is the earliest non-final regular-season game in the schedule window. MLB may omit a probable starter; the UI reports that directly rather than inferring one. When announced, recent-start context uses official starts only. The rest-day flag comes from the full slate for the refresh's Eastern schedule date and is displayed only while that date is still today, preventing stale notices.
+Season totals, records, ERA and trends cover the regular season. Postseason outings appear in the last game, the bullpen board, the rotation and pitcher pages, and are totaled separately. Pitcher totals follow the player across clubs; the Team page's staff table counts only work for that club.
 
-### Bullpen and starter context
-
-Each team gets 14 ordered calendar dates ending with its latest available completed game. Pitch arrays align positionally with those dates and include official reliever pitches only; doubleheaders sum within a date. Active depth-chart relievers appear even with zero pitches. Non-active pitchers remain only when they worked during the window, retain their status badge and history, and sort below active arms.
-
-A windowed reliever absent from the team's depth-chart and full-40-man rows left that scope entirely — waivers, trade, outright, or release — and is badged `Gone` rather than shown as active. The badge asserts only 40-man absence as of the latest refresh; export never consults transaction history, and active position players pitching in blowouts resolve to their 40-man row rather than a badge. When the pitcher surfaces on another team's roster snapshot, the description names the new organization. Historical seasons persist an empty roster snapshot and therefore carry no availability badges of any kind.
-
-Within each availability group, sorting prioritizes latest-game relief pitches, then 3-, 5-, and 14-day totals, then name and id.
-
-Starter rest contains active depth-chart SPs in MLB's published order. The last start follows `pitcher_id` across trades and counts only official starts. Days of rest are complete off-days between the start and as-of dates: `(as_of_date - last_start_date) - 1`, floored at zero. History stays null when the pitcher has no official start in the published season; export does not infer one or reach into an unvalidated season.
-
-## Failure and ownership boundary
-
-Per-game MLB failures may produce a valid partial snapshot, but structural corruption, arithmetic disagreement, schedule regression, or manifest mismatch prevents any commit. `Refresh dashboard data` is the only automated writer to the orphan `dashboard-data` branch. The Pages workflow consumes a specific validated data revision and publishes compiled output only as an ephemeral artifact.
+Trends pool a club's last 14 days: pitches divided by games, not an average of averages. The MLB line pools all clubs the same way. Multi-season comparisons line up by days since each season's opening day, and a year without MLB pitches is an explicit zero.

@@ -1,44 +1,48 @@
+"""Durable records: the normalized facts persisted on the data branch."""
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from typing import Any
+from typing import Any, Self
 
 
-SCHEMA_VERSION = 1
+# Bump together with DATA_BRANCH in the workflows: each contract version lives
+# on its own data branch, so source and data always change over together.
+SCHEMA_VERSION = 2
+
+REGULAR_SEASON = "R"
+POSTSEASON = frozenset({"F", "D", "L", "W"})
+
+
+class Record:
+    __slots__ = ()
+
+    @classmethod
+    def from_dict(cls, value: dict[str, Any]) -> Self:
+        """Build from persisted JSON; a missing or unknown field is an error."""
+        return cls(**value)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)  # type: ignore[call-overload]
 
 
 @dataclass(frozen=True, slots=True)
-class GameRecord:
+class GameRecord(Record):
     game_pk: int
     game_date: str
     season: int
+    game_type: str
     status: str
     game_datetime: str
     away_team_id: int
     away_team_name: str
+    away_score: int
     home_team_id: int
     home_team_name: str
-
-    @classmethod
-    def from_dict(cls, value: dict[str, Any]) -> "GameRecord":
-        return cls(
-            game_pk=int(value["game_pk"]),
-            game_date=str(value["game_date"]),
-            season=int(value["season"]),
-            status=str(value["status"]),
-            game_datetime=str(value["game_datetime"]),
-            away_team_id=int(value["away_team_id"]),
-            away_team_name=str(value["away_team_name"]),
-            home_team_id=int(value["home_team_id"]),
-            home_team_name=str(value["home_team_name"]),
-        )
-
-    def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+    home_score: int
 
 
 @dataclass(frozen=True, slots=True)
-class AppearanceRecord:
+class AppearanceRecord(Record):
     game_pk: int
     game_date: str
     season: int
@@ -46,9 +50,18 @@ class AppearanceRecord:
     team_name: str
     pitcher_id: int
     pitcher_name: str
-    pitches: int
     official_started: bool
     appearance_order: int
+    pitches: int
+    strikes: int
+    outs: int
+    batters_faced: int
+    hits: int
+    runs: int
+    earned_runs: int
+    walks: int
+    strikeouts: int
+    home_runs: int
     adjusted_role: str = "RP"
     classification_reason: str = "unclassified"
     needs_review: bool = False
@@ -57,30 +70,9 @@ class AppearanceRecord:
     def key(self) -> tuple[int, int, int]:
         return (self.game_pk, self.team_id, self.pitcher_id)
 
-    @classmethod
-    def from_dict(cls, value: dict[str, Any]) -> "AppearanceRecord":
-        return cls(
-            game_pk=int(value["game_pk"]),
-            game_date=str(value["game_date"]),
-            season=int(value["season"]),
-            team_id=int(value["team_id"]),
-            team_name=str(value["team_name"]),
-            pitcher_id=int(value["pitcher_id"]),
-            pitcher_name=str(value["pitcher_name"]),
-            pitches=int(value["pitches"]),
-            official_started=bool(value["official_started"]),
-            appearance_order=int(value["appearance_order"]),
-            adjusted_role=str(value["adjusted_role"]),
-            classification_reason=str(value["classification_reason"]),
-            needs_review=bool(value["needs_review"]),
-        )
-
-    def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
-
 
 @dataclass(frozen=True, slots=True)
-class FetchStateRecord:
+class FetchStateRecord(Record):
     game_pk: int
     fetch_status: str
     last_attempt_at: str
@@ -88,27 +80,14 @@ class FetchStateRecord:
     last_error: str | None
     attempt_count: int
 
-    @classmethod
-    def from_dict(cls, value: dict[str, Any]) -> "FetchStateRecord":
-        return cls(
-            game_pk=int(value["game_pk"]),
-            fetch_status=str(value["fetch_status"]),
-            last_attempt_at=str(value["last_attempt_at"]),
-            last_success_at=(str(value["last_success_at"]) if value.get("last_success_at") else None),
-            last_error=(str(value["last_error"]) if value.get("last_error") else None),
-            attempt_count=int(value["attempt_count"]),
-        )
-
-    def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
-
 
 @dataclass(frozen=True, slots=True)
-class NextGameRecord:
+class NextGameRecord(Record):
     team_id: int
     team_name: str
     game_pk: int
     game_date: str
+    game_type: str
     game_datetime: str
     opponent_id: int
     opponent_name: str
@@ -118,38 +97,10 @@ class NextGameRecord:
     is_rest_day_today: bool
     schedule_date: str
 
-    @classmethod
-    def from_dict(cls, value: dict[str, Any]) -> "NextGameRecord":
-        return cls(
-            team_id=int(value["team_id"]),
-            team_name=str(value["team_name"]),
-            game_pk=int(value["game_pk"]),
-            game_date=str(value["game_date"]),
-            game_datetime=str(value["game_datetime"]),
-            opponent_id=int(value["opponent_id"]),
-            opponent_name=str(value["opponent_name"]),
-            is_home=bool(value["is_home"]),
-            probable_pitcher_id=(
-                int(value["probable_pitcher_id"])
-                if value.get("probable_pitcher_id") is not None
-                else None
-            ),
-            probable_pitcher_name=(
-                str(value["probable_pitcher_name"])
-                if value.get("probable_pitcher_name")
-                else None
-            ),
-            is_rest_day_today=bool(value["is_rest_day_today"]),
-            schedule_date=str(value["schedule_date"]),
-        )
-
-    def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
-
 
 @dataclass(frozen=True, slots=True)
-class RosterPitcherRecord:
-    """Published pitching depth / full 40-man status for Recent strain context.
+class RosterPitcherRecord(Record):
+    """One player's published pitching depth and 40-man status.
 
     ``depth_role`` is set for depth-chart arms (``SP``, ``RP`` for bullpen
     ``P``, or ``CP``); 40-man-only rows — position players included — keep a
@@ -169,23 +120,14 @@ class RosterPitcherRecord:
     def key(self) -> tuple[int, int]:
         return (self.team_id, self.pitcher_id)
 
-    @classmethod
-    def from_dict(cls, value: dict[str, Any]) -> "RosterPitcherRecord":
-        return cls(
-            team_id=int(value["team_id"]),
-            team_name=str(value["team_name"]),
-            pitcher_id=int(value["pitcher_id"]),
-            pitcher_name=str(value["pitcher_name"]),
-            depth_role=(str(value["depth_role"]) if value.get("depth_role") else None),
-            depth_order=(
-                int(value["depth_order"]) if value.get("depth_order") is not None else None
-            ),
-            status_code=str(value["status_code"]),
-            status_description=str(value["status_description"]),
-        )
 
-    def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+@dataclass(frozen=True, slots=True)
+class SeasonDates(Record):
+    """MLB's official boundaries. MLB moves them when games are made up."""
+
+    regular_start: str
+    regular_end: str
+    postseason_end: str
 
 
 @dataclass(slots=True)

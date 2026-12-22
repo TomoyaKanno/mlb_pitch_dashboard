@@ -6,6 +6,7 @@ import pytest
 
 import pipeline.mlb as mlb_module
 from pipeline.mlb import MLBClient, RateLimiter, fetch_game_batch
+from tests.factories import boxscore, game
 
 
 class StubClient:
@@ -15,9 +16,9 @@ class StubClient:
         self.failing_pks = failing_pks
 
     async def boxscore_appearances(self, game):
-        if game["game_pk"] in self.failing_pks:
+        if game.game_pk in self.failing_pks:
             raise RuntimeError("boom")
-        return [{"game_pk": game["game_pk"]}]
+        return boxscore(game)
 
 
 def _fake_asyncio(monkeypatch):
@@ -51,24 +52,24 @@ async def _request_with_transport(handler):
 
 
 def test_batch_isolates_failures_and_processes_the_rest():
-    games = [{"game_pk": pk} for pk in range(5)]
+    games = [game(pk, "2026-06-01") for pk in range(5)]
     client = StubClient(failing_pks={2})
     processed: list[int] = []
 
-    async def on_result(game, appearances):
-        processed.append(game["game_pk"])
+    def on_result(fetched, appearances):
+        processed.append(fetched.game_pk)
 
     failures = asyncio.run(fetch_game_batch(client, games, on_result))
 
     assert sorted(processed) == [0, 1, 3, 4]
-    assert [game["game_pk"] for game, _ in failures] == [2]
+    assert [(failed.game_pk, error) for failed, error in failures] == [(2, "RuntimeError: boom")]
 
 
 def test_batch_with_all_failures_returns_them_without_raising():
-    games = [{"game_pk": pk} for pk in range(3)]
+    games = [game(pk, "2026-06-01") for pk in range(3)]
     client = StubClient(failing_pks={0, 1, 2})
 
-    async def on_result(game, appearances):  # pragma: no cover - never called
+    def on_result(fetched, appearances):  # pragma: no cover - never called
         raise AssertionError("on_result should not run for a failed game")
 
     failures = asyncio.run(fetch_game_batch(client, games, on_result))

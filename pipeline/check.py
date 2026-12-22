@@ -8,7 +8,7 @@ from typing import Any
 
 from .schema import SCHEMA_VERSION
 from .storage import load_snapshot
-from .validation import SnapshotValidationError, validate_snapshot
+from .validation import SnapshotValidationError, snapshot_coverage, validate_snapshot
 
 
 def check_persisted_snapshot(data_dir: Path, season: int) -> dict[str, Any]:
@@ -56,24 +56,7 @@ def check_persisted_snapshot(data_dir: Path, season: int) -> dict[str, Any]:
 
     snapshot = load_snapshot(data_dir, season)
     validate_snapshot(snapshot)
-    scheduled = set(snapshot.games)
-    data_games = {row.game_pk for row in snapshot.appearances.values()}
-    current = {
-        game_pk
-        for game_pk, state in snapshot.fetch_state.items()
-        if game_pk in scheduled and state.fetch_status == "success" and game_pk in data_games
-    }
-    stale = {
-        game_pk
-        for game_pk, state in snapshot.fetch_state.items()
-        if game_pk in scheduled and state.fetch_status == "failed" and game_pk in data_games
-    }
-    coverage = {
-        "scheduled_games": len(scheduled),
-        "current_games": len(current),
-        "stale_games": len(stale),
-        "missing_games": len(scheduled - current - stale),
-    }
+    coverage = snapshot_coverage(snapshot)
     for key, actual in coverage.items():
         if int(manifest.get(key, -1)) != actual:
             raise SnapshotValidationError(
