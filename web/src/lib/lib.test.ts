@@ -13,6 +13,8 @@ describe("format", () => {
   it("keeps suffixes with the last name", () => {
     expect(splitName("Lance McCullers Jr.")).toEqual({first: "Lance", last: "McCullers Jr."});
     expect(shortName("Daniel Lynch IV")).toBe("D. Lynch IV");
+    expect(shortName("Luis De León")).toBe("L. De León");
+    expect(shortName("José A. Ferrer")).toBe("J. Ferrer");
     expect(shortName("Ichiro")).toBe("Ichiro");
   });
 });

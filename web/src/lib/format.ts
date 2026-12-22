@@ -38,8 +38,9 @@ export function plural(count: number, noun: string): string {
   return `${integer.format(count)} ${noun}${count === 1 ? "" : "s"}`;
 }
 
+/** The first word and any initial are the given name; surnames can be several words. */
 export function splitName(fullName: string): {first: string; last: string} {
-  const match = /^(.+?) (\S+(?: (?:Jr\.|Sr\.|II|III|IV))?)$/.exec(fullName.trim());
+  const match = /^(\S+(?: [A-Z]\.)?) (.+)$/.exec(fullName.trim());
   return match ? {first: match[1]!, last: match[2]!} : {first: "", last: fullName.trim()};
 }
 
