@@ -82,6 +82,9 @@ function restBefore(outings: readonly Outing[], index: number): string {
 function OutingLog({outings}: {outings: readonly Outing[]}) {
   const [expanded, setExpanded] = useState(false);
   const club = useClubs();
+  if (!outings.length) {
+    return <Card title="Outings"><p className="empty">He hasn't pitched in the majors this season.</p></Card>;
+  }
   return (
     <Card title="Outings" note="Newest first. Days off counts full days since the previous outing.">
       <table className="data outings">

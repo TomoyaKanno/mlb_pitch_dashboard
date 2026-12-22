@@ -70,6 +70,6 @@ def pitcher_report(facts: SeasonFacts, curves: list[SeasonCurves], pitcher_id: i
                 adjusted_role=row.adjusted_role,  # type: ignore[arg-type]
                 **{name: getattr(row, name) for name in LINE_FIELDS},
             )
-            for row in reversed(facts.by_pitcher[pitcher_id])
+            for row in reversed(facts.by_pitcher.get(pitcher_id, []))
         ],
     )

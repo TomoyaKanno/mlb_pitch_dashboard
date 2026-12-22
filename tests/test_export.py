@@ -11,7 +11,7 @@ from pipeline.contract import typescript
 from pipeline.export import NotPublishable, build_files, export_site
 from pipeline.replay import rewind
 from pipeline.storage import write_snapshot
-from tests.factories import NOW, appearance, game, roster, snapshot
+from tests.factories import NOW, appearance, game, next_game, roster, snapshot
 
 ROOT = Path(__file__).resolve().parents[1]
 CLUBS = list(ABBREVIATIONS)
@@ -62,6 +62,20 @@ def test_committed_typescript_matches_the_contract() -> None:
     assert (ROOT / "web/src/contract.ts").read_text() == typescript(), (
         "run: python -m pipeline.contract > web/src/contract.ts"
     )
+
+
+def test_linked_pitchers_have_a_page_before_their_first_outing() -> None:
+    current = league(2026, ["2026-07-18"])
+    current.roster_pitchers |= {row.key: row for row in [roster(119, 5001, "RP"), roster(119, 5002, None)]}
+    current.next_games[119] = next_game(
+        119, "2026-07-20", schedule_date="2026-07-20", probable_pitcher_id=5003, probable_pitcher_name="Debut Starter",
+    )
+
+    files = build(current)
+
+    assert files["pitchers/5001.json"].outings == []
+    assert (files["pitchers/5003.json"].name, files["pitchers/5003.json"].team_id) == ("Debut Starter", 119)
+    assert "pitchers/5002.json" not in files  # a 40-man player no page lists
 
 
 def test_export_writes_every_page_for_every_club_and_pitcher(tmp_path) -> None:

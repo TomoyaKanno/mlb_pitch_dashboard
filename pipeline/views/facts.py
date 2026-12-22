@@ -86,10 +86,25 @@ class SeasonFacts:
         game = self.games[row.game_pk]
         return game.home_team_id if game.away_team_id == row.team_id else game.away_team_id
 
+    @cached_property
+    def pitchers(self) -> dict[int, tuple[str, int]]:
+        """Name and current club of everyone a page can link to.
+
+        Depth-chart arms and announced starters are linked before they first
+        pitch in a season, so they belong here as much as those who have.
+        """
+        people = {
+            game.probable_pitcher_id: (game.probable_pitcher_name or "", game.team_id)
+            for game in self.next_games.values() if game.probable_pitcher_id is not None
+        }
+        people |= {row.pitcher_id: (row.pitcher_name, row.team_id) for row in self.appearances}
+        return people | {
+            row.pitcher_id: (row.pitcher_name, row.team_id)
+            for row in self.roster_by_pitcher.values() if row.depth_role or row.pitcher_id in people
+        }
+
     def current_team_id(self, pitcher_id: int) -> int:
-        roster = self.roster_by_pitcher.get(pitcher_id)
-        return roster.team_id if roster else self.by_pitcher[pitcher_id][-1].team_id
+        return self.pitchers[pitcher_id][1]
 
     def pitcher_name(self, pitcher_id: int) -> str:
-        roster = self.roster_by_pitcher.get(pitcher_id)
-        return roster.pitcher_name if roster else self.by_pitcher[pitcher_id][-1].pitcher_name
+        return self.pitchers[pitcher_id][0]

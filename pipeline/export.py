@@ -73,7 +73,7 @@ def build_files(
     yield "trends.json", trends_report(facts)
     yield "pitchers.json", pitchers_report(facts)
     curves = [SeasonCurves(SeasonFacts(snapshot)) for snapshot in history] + [SeasonCurves(facts)]
-    for pitcher_id in facts.by_pitcher:
+    for pitcher_id in facts.pitchers:
         yield f"pitchers/{pitcher_id}.json", pitcher_report(facts, curves, pitcher_id)
     yield "reviews.json", reviews_report(facts, overrides, manifest["role_reviewed_through"])
 
