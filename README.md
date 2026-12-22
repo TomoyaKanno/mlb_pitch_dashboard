@@ -1,105 +1,93 @@
-# MLB Pitch Workload Dashboard
+# MLB Pitch Workload
 
 [Open the live dashboard](https://tomoyakanno.github.io/mlb_pitch_dashboard/)
 
-An interactive view of MLB pitcher workload. It ranks all 30 teams and the top 30 pitchers by pitches thrown, separates official starter and reliever work, and adds recent-game schedule context without claiming to measure fatigue or readiness.
+Who threw yesterday, how hard has the bullpen been worked, and how does that compare with the rest of the league? This site answers those questions for every MLB team and pitcher. It started as one table of season pitch counts and has grown into a full workload dashboard, but the job is the same: open it in the morning and know where a pitching staff stands.
 
-The supported product is a static Observable Framework site. A Python pipeline reads the public MLB Stats API, validates a durable snapshot, and creates browser-ready aggregates during the site build. Production has no application server, runtime database, or client-side MLB data requests. Team logos and pitcher portraits are display assets loaded from MLB's public CDN.
+It counts work. It does not measure fatigue or predict availability.
 
-## What it shows
+## Pages
 
-- **Recent strain** — one team's latest available completed-game pitcher usage, next matchup and optional probable starter, 14-day bullpen workload, and active-starter rest context.
-- **Season leaders** — team total, official or role-adjusted SP/RP workload, bullpen share, role adjustments, per-game rates, and the top 30 pitchers.
-- **Team timelines** — cumulative or daily workload on a shared season date axis, with game-level complete-game notes.
-- **Player history** — the selected season alongside the prior three completed seasons for a current top-30 pitcher.
+| Page | What it answers |
+| --- | --- |
+| **Team** (`#/team/lad`) | Who threw last night, who is rested, who starts next, and how the last 14 days were shared. Also the rotation, the workload trend against MLB, and every pitcher's season line. |
+| **Bullpens** (`#/bullpens`) | All 30 bullpens side by side: relief pitches by day, arms used back to back, arms with three days off, and the next game. |
+| **Season** (`#/season`) | Team workload ranked against the MLB average, by total, starters, bullpen or bullpen share. Open a team for its trend and complete games. |
+| **Pitchers** (`#/pitchers`) | Everyone who has thrown a pitch, searchable and sortable. Each pitcher has a page with every outing and a comparison with his last three seasons. |
+| **Roles** (`#/roles`) | How openers and bulk pitchers are counted, every decision made by hand, and the outings still waiting for one. |
 
-Official SP/RP comes directly from MLB's per-game `gamesStarted` value and is never inferred from appearance order, pitch count, outing length, or effectiveness. The separate role-adjusted view conservatively reclassifies opener and bulk-pitcher games, flags ambiguous long relief for review, and applies reviewed per-season exceptions from `config/role_overrides.json`. The full rule and its audit trail are specified in [the durable data contract](docs/data-contract.md).
+Every page has its own link, so any of them can be bookmarked. The site opens on the first club in `favorite_team_ids`.
 
-## Architecture
+## How it works
 
 ```mermaid
 flowchart LR
-    A["MLB Stats API"] --> B["Python refresh pipeline"]
-    B --> C["Validated dashboard-data branch"]
-    C --> D["Observable static build"]
-    D --> E["GitHub Pages artifact"]
+    A["MLB Stats API"] --> B["Refresh<br/>pipeline.update"]
+    B --> C["Validated snapshots<br/>dashboard-data-v2 branch"]
+    C --> D["Export<br/>pipeline.export"]
+    D --> E["React app<br/>web/"]
+    E --> F["Browser check"]
+    F --> G["GitHub Pages"]
 ```
 
-| Location | Ownership |
+1. **Refresh** fetches new and recent games from MLB's public API, checks the numbers against each other, and commits a snapshot to the data branch. A game that fails to load is shown as stale or missing, never as current.
+2. **Export** turns snapshots into one small JSON file per page, team and pitcher. The browser loads only what the open page needs.
+3. **Build** compiles the app, opens every page in Chrome at phone and desktop size, and publishes only if all of them work. A failure at any step leaves the previous site online.
+
+There is no server, database or browser request to MLB's data API. Team logos and player photos load from MLB's public image CDN.
+
+| Location | Contents |
 | --- | --- |
-| `main` | Human-maintained source, tests, configuration, workflows, and documentation |
-| `dashboard-data` | Orphan, machine-managed validated snapshots; never merged into `main` |
-| Pages artifact | Ephemeral compiled site; never committed |
+| `pipeline/` | Fetching, role classification, validation, storage, and the page data (`views/`) |
+| `pipeline/contract.py` | The definition of every JSON file the site loads; `web/src/contract.ts` is generated from it |
+| `web/` | The React and TypeScript app |
+| `config/dashboard.json` | Published season and favorite clubs |
+| `config/role_overrides.json` | Role decisions made by hand |
+| `dashboard-data-v2` branch | Snapshots written by the refresh workflow; never merged into `main` |
 
-There is one active source/data contract. Meaningful schema or export changes rebuild the durable data rather than preserving compatibility with old snapshots. This keeps validation at clear boundaries instead of accumulating migration code for versions that cannot be live together.
+[The data contract](docs/data-contract.md) covers what each number means. [Deployment](docs/deployment.md) covers schedules, manual runs, season rollover and recovery.
 
-The refresh workflow updates missing games, prior failures, and a recent reconciliation window. It preserves last-known-good appearances when a refetch fails, marks first-time failures missing, validates both before and after serialization, and commits only a valid snapshot. A failed refresh or build leaves the prior Pages site online.
+## Run it locally
 
-See [the durable data contract](docs/data-contract.md) for snapshot semantics and [deployment operations](docs/deployment.md) for schedules, workflow boundaries, manual runs, and recovery.
-
-## Local development
-
-Use Python 3.12 and Node.js 22 to match GitHub Actions.
-
-### Static dashboard with fixtures
+You need Python 3.12 and Node.js 22.
 
 ```bash
-cd observable
+git worktree add ../mlb-data dashboard-data-v2
+python -m pipeline.export --data-dir ../mlb-data
+
+cd web
 npm ci
 npm run dev
 ```
 
-The committed fixture keeps UI work fast and independent of the production data branch.
+The exporter uses only the Python standard library.
+
+**See any day of the season.** Most of the site is about the next game, so it goes quiet in winter. Replay a morning to work on it all year:
 
 ```bash
-npm run typecheck
-npm test
-OBSERVABLE_TELEMETRY_DISABLE=true npm run build
+python -m pipeline.export --data-dir ../mlb-data --as-of 2026-09-22
 ```
 
-### Static dashboard with validated data
+Games, starters and pitch counts are exactly what was known that morning. Rosters are the latest ones, because MLB does not publish past depth charts.
 
-Check out the data branch beside this repository and point the build at its absolute path:
-
-```bash
-git worktree add ../mlb-pitch-dashboard-data dashboard-data
-DASHBOARD_DATA_DIR="$PWD/../mlb-pitch-dashboard-data" npm --prefix observable run build
-```
-
-The season comes from `config/dashboard.json`. Set `DASHBOARD_SEASON` only when intentionally building another season.
-
-### Pipeline
+**Run the checks.**
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
 python -m pytest -q
+
+cd web
+npm run typecheck && npm test
+npm run build && npm run smoke   # needs exported data and Google Chrome
 ```
 
-To create a disposable local snapshot:
+**Fetch from MLB into a scratch folder.** An empty folder downloads the whole season; later runs are incremental.
 
 ```bash
-python -m pipeline.update --season 2026 --data-dir ./tmp-dashboard-data
-python -m pipeline.check --season 2026 --data-dir ./tmp-dashboard-data
+python -m pip install -r requirements.txt
+python -m pipeline.update --season 2026 --data-dir ./tmp-data
 ```
 
-An empty data directory performs a full bootstrap. Normal refreshes should remain incremental.
+## Note
 
-## Important implementation boundary
-
-Observable Framework uses its self-hosted React runtime. Components using hooks must import React symbols from `npm:react`, not bare `react`; mixing the paths can produce a second runtime and a browser-only invalid-hook-call failure. A successful static build is therefore followed by compiled-payload verification and a browser smoke test for UI changes.
-
-## Repository guide
-
-- `pipeline/` — MLB access, classification, schema, persistence, refresh, validation, checking, and browser export.
-- `observable/` — static site, fixtures, data loaders, components, styles, and presentation tests.
-- `config/dashboard.json` — intentionally selected published season.
-- `config/role_overrides.json` — reviewed per-appearance role exceptions.
-- `.github/workflows/` — read-only CI, the sole automated data writer, and Pages build/deployment.
-- `docs/data-contract.md` — durable snapshot and browser-export semantics.
-- `docs/deployment.md` — operations, permissions, schedules, and recovery.
-
-## Data and usage note
-
-This is an unofficial personal project. MLB endpoints and response shapes can change without notice. Role adjustment is a transparent heuristic, not an MLB designation, and Recent strain is workload context rather than medical or readiness guidance.
+This is an unofficial personal project. MLB can change its API without notice. The adjusted starter and bullpen roles are a transparent rule of thumb, not an MLB designation.

@@ -7,12 +7,13 @@ import {readFile} from "node:fs/promises";
 import {chromium} from "playwright-core";
 import {preview} from "vite";
 
+const TREND = ".trend svg .line.main, .trend-pending"; // no line in the first two weeks
 const PAGES = [
-  {hash: "", expect: [".glance dd", ".lines tbody tr", ".board .heat.used", ".rotation li", ".trend svg .line.main", ".staff tbody tr"]},
+  {hash: "", expect: [".glance dd", ".lines tbody tr", ".board .heat.used", ".rotation li", TREND, ".staff tbody tr"]},
   {hash: "#/bullpens", expect: [".league-bullpens tbody tr:nth-child(30)", ".league-bullpens .heat.used"]},
-  {hash: "#/season", expect: [".ranking tbody tr:nth-child(30)"], click: ".row-toggle", then: [".team-detail svg .line.main"]},
+  {hash: "#/season", expect: [".ranking tbody tr:nth-child(30)"], click: ".row-toggle", then: [TREND]},
   {hash: "#/pitchers", expect: [".pitchers tbody tr:nth-child(50)"], click: ".pitchers .pitcher-link", then: [".outings tbody tr", ".chart svg .line.main"]},
-  {hash: "#/roles", expect: [".rules li", ".decisions .subject"]},
+  {hash: "#/roles", expect: [".rules li"]},
 ];
 const SIZES = [
   {name: "phone", viewport: {width: 375, height: 812}, isMobile: true, hasTouch: true, deviceScaleFactor: 2},

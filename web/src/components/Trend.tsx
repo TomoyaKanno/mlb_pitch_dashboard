@@ -21,7 +21,7 @@ export function Trend({teamId, metric, basis = "adjusted"}: {teamId: number; met
     trendSeries(report, report.teams, metric, basis),
   ], [report, teamId, metric, basis]);
   if (!team.length) {
-    return <p className="empty">The trend starts once {club.name} have {TREND_DAYS} days of games.</p>;
+    return <p className="empty trend-pending">The trend starts {TREND_DAYS} days into the season.</p>;
   }
   const format = metric === "share" ? percent : decimal;
   const name = TREND_METRICS.find((item) => item.value === metric)!.label;

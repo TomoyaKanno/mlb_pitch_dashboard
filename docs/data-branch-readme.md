@@ -1,10 +1,10 @@
-# MLB Pitch Dashboard data
+# MLB pitch workload data
 
-This orphan branch is a machine-managed persistence layer for normalized MLB game and pitcher-appearance snapshots, plus lightweight read models such as upcoming games and pitching depth/40-man roster status.
+Machine-written snapshots of MLB games and pitching lines, plus upcoming games and pitching rosters.
 
 - Source code and tests live on `main`.
-- GitHub Pages build output is deployed as an Actions artifact, not committed here.
-- The refresh workflow validates every snapshot before committing it.
-- This branch is never merged into `main`.
+- The refresh workflow validates every snapshot before committing it here.
+- This branch is never merged into `main`, and the built site is never committed.
+- The number in the branch name is the snapshot schema version.
 
 See `docs/data-contract.md` on `main` for the schema and failure behavior.

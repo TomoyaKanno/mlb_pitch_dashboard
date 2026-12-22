@@ -10,8 +10,9 @@ on:
     paths:
       - ".github/workflows/deploy-pages.yml"
       - "config/dashboard.json"
-      - "observable/**"
+      - "config/role_overrides.json"
       - "pipeline/**"
+      - "web/**"
   workflow_dispatch:
   workflow_run:
     workflows:
@@ -48,41 +49,56 @@ jobs:
       - name: Check out validated data
         uses: actions/checkout@v7
         with:
-          ref: dashboard-data
+          ref: dashboard-data-v2
           path: dashboard-data
           persist-credentials: false
 
-      - name: Set build metadata
-        run: |
-          echo "DASHBOARD_DATA_SHA=$(git -C dashboard-data rev-parse HEAD)" >> "$GITHUB_ENV"
-          echo "DASHBOARD_DATA_DIR=$GITHUB_WORKSPACE/dashboard-data" >> "$GITHUB_ENV"
-          echo "DASHBOARD_SEASON=$(python -c 'import json; print(json.load(open("source/config/dashboard.json"))["season"])')" >> "$GITHUB_ENV"
+      - name: Record the data revision
+        run: echo "DASHBOARD_DATA_SHA=$(git -C dashboard-data rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Export page data
+        working-directory: source
+        run: python -m pipeline.export --data-dir ../dashboard-data
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: source/observable/package-lock.json
+          cache-dependency-path: source/web/package-lock.json
 
-      - name: Install static-site dependencies
-        working-directory: source/observable
+      - name: Install web dependencies
+        working-directory: source/web
         run: npm ci
 
-      - name: Build from validated snapshot
-        working-directory: source/observable
-        env:
-          OBSERVABLE_TELEMETRY_DISABLE: "true"
+      - name: Build
+        working-directory: source/web
         run: npm run build
 
-      - name: Verify browser payload
-        working-directory: source
-        run: python -m pipeline.verify_build --dist-dir observable/dist
+      - name: Open every page in a browser
+        working-directory: source/web
+        env:
+          SMOKE_SCREENSHOTS: ${{ runner.temp }}/screenshots
+        run: npm run smoke
+
+      - name: Keep page screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/screenshots
+          retention-days: 14
+          if-no-files-found: ignore
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: source/observable/dist
+          path: source/web/dist
 
   deploy:
     name: Deploy GitHub Pages
