@@ -36,6 +36,12 @@ def starter(facts: SeasonFacts, pitcher_id: int, name: str, as_of_date: str) -> 
     )
 
 
+def _era(facts: SeasonFacts, pitcher_id: int) -> float | None:
+    rows = [row for row in facts.by_pitcher[pitcher_id] if facts.is_regular(row)]
+    outs = sum(row.outs for row in rows)
+    return round(27 * sum(row.earned_runs for row in rows) / outs, 2) if outs else None
+
+
 def _probable(facts: SeasonFacts, game: NextGameRecord | None) -> Starter | None:
     if game is None or game.probable_pitcher_id is None or game.probable_pitcher_name is None:
         return None
@@ -74,7 +80,8 @@ def _last_game(facts: SeasonFacts, team_id: int) -> LastGame:
         home=GameSide(team_id=game.home_team_id, score=game.home_score),
         pitchers=[
             GamePitcher(
-                pitcher_id=row.pitcher_id, name=row.pitcher_name, started=row.official_started, **_line(row),
+                pitcher_id=row.pitcher_id, name=row.pitcher_name, started=row.official_started,
+                era=_era(facts, row.pitcher_id), **_line(row),
             )
             for row in facts.by_game_team[(game.game_pk, team_id)]
         ],

@@ -74,9 +74,12 @@ class GameSide:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class GamePitcher(Line):
+    """``era`` is the pitcher's regular-season mark for all teams, to date."""
+
     pitcher_id: int
     name: str
     started: bool
+    era: float | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -333,7 +336,7 @@ class ReviewsReport:
 
 
 ALIASES = {"Role": Role, "GameType": GameType, "ArmGroup": ArmGroup}
-_PRIMITIVES = {int: "number", str: "string", bool: "boolean", type(None): "null"}
+_PRIMITIVES = {int: "number", float: "number", str: "string", bool: "boolean", type(None): "null"}
 
 
 def _typescript(hint: object) -> str:
