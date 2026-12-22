@@ -1,7 +1,7 @@
 {
   "seasons": {
     "2026": {
-      "reviewed_through": "2026-08-08",
+      "reviewed_through": "2026-09-27",
       "overrides": {
         "822832:676596": {
           "role": "RP",
@@ -34,6 +34,58 @@
         "824566:689818": {
           "role": "SP",
           "reason": "2026-08-07 CWS: Sandlin is a returning starter (61/80/91-pitch starts May-June plus a starter-identity bulk outing) in a planned tandem with Schultz; the 28-day window missed his starter identity due to a July minors stint."
+        },
+        "824309:687309": {
+          "role": "SP",
+          "reason": "2026-09-06 STL: first of four planned tandem outings behind Leahy, whose innings the club was limiting; Hjerpe was called up for the role and kept on a starter's schedule (54p)."
+        },
+        "823009:687309": {
+          "role": "SP",
+          "reason": "2026-09-12 STL: planned tandem outing behind Leahy (38p); same six-day schedule as Hjerpe's other three outings (52p)."
+        },
+        "824464:689017": {
+          "role": "SP",
+          "reason": "2026-09-17 LAD: planned bulk (61p) behind Wrobleski; Roberts announced the night before that the two would cover the game, and Knack was recalled for it."
+        },
+        "824464:680736": {
+          "role": "RP",
+          "reason": "2026-09-17 LAD: Wrobleski was the named opener (32p); he relieved on 09-12 (25p) and in every later regular-season outing (25/19/27p)."
+        },
+        "823005:687309": {
+          "role": "SP",
+          "reason": "2026-09-18 STL: planned tandem outing behind Leahy (74p); same six-day schedule as Hjerpe's other three outings."
+        },
+        "823412:676467": {
+          "role": "SP",
+          "reason": "2026-09-22 MIL: planned bulk (70p, 5 IP) behind May, who was scheduled for a two-inning tune-up on three days' rest."
+        },
+        "823327:694753": {
+          "role": "SP",
+          "reason": "2026-09-23 PIT: planned bulk (71p) behind opener Bachar; same role as Curtis's 09-11 and 09-17 outings, which the opener rule caught."
+        },
+        "823327:669199": {
+          "role": "RP",
+          "reason": "2026-09-23 PIT: Bachar's 30-pitch official start was an opener; his frequent short starts defeat the relief-dominant test's start-share cap, as with Brazoban on 2026-05-27."
+        },
+        "823326:687309": {
+          "role": "SP",
+          "reason": "2026-09-24 STL: planned tandem outing behind Leahy (37p), reported before the game (74p)."
+        },
+        "823491:544150": {
+          "role": "RP",
+          "reason": "2026-09-25 BAL: Rogers was pulled at 55 pitches, apparently by plan, but no report names Suarez as the planned second starter; he had relieved all season, so the 58 pitches stay long relief."
+        },
+        "822759:804619": {
+          "role": "RP",
+          "reason": "2026-09-26 TOR: Yesavage (30p) was building back from the IL, but Klein entered as the fourth pitcher after Miles and Fisher; long relief in a bullpen game."
+        },
+        "824705:666129": {
+          "role": "SP",
+          "reason": "2026-09-27 CHC: planned bulk (70p, 5 IP); recalled that day because Imanaga was scheduled for an abbreviated start (12p) before the postseason."
+        },
+        "824055:804926": {
+          "role": "SP",
+          "reason": "2026-09-27 CLE: planned bulk (74p, 5 IP); recalled that day to follow Messick, held to three innings before the ALDS."
         }
       }
     }
