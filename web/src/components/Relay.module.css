@@ -4,6 +4,5 @@
 .relay b { display: grid; place-items: center; height: 46px; background: var(--plate-1); font: 750 24px/1 var(--figures); }
 .relay span { display: block; overflow: hidden; margin-top: 4px; font: 600 17px/1.2 var(--figures); text-overflow: ellipsis; white-space: nowrap; }
 .relay .first b { background: var(--plate-3); }
-.quiet b { background: none !important; box-shadow: inset 0 0 0 2px var(--rule); color: var(--ink-2) !important; }
-.quiet .subject b { background: var(--mark) !important; box-shadow: none; color: var(--on-mark) !important; }
-.quiet b { height: 34px; font-size: 20px; }
+.relay.quiet b { height: 34px; background: none; box-shadow: inset 0 0 0 2px var(--rule); color: var(--ink-2); font-size: 20px; }
+.relay.quiet .subject b { background: var(--mark); box-shadow: none; color: var(--on-mark); }

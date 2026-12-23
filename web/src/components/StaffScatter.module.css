@@ -10,7 +10,7 @@
 .club:hover rect, .club:focus-visible rect { fill: var(--plate-3); }
 .club:focus-visible { outline: none; }
 .club:focus-visible rect { stroke: var(--mark); stroke-width: 3; }
-.favorite rect { fill: var(--mark) !important; }
+.club.favorite rect { fill: var(--mark); }
 .favorite text { fill: var(--on-mark); }
 .read { min-height: 1.5em; margin-top: 12px; color: var(--ink-2); font-size: 16px; }
 .read strong { color: var(--ink); }

@@ -13,7 +13,7 @@
   white-space: nowrap;
 }
 .row :is(a, button):hover { background: var(--rule); }
-.row [aria-current] { background: var(--board) !important; box-shadow: inset 0 3px var(--mark); }
+.row a[aria-current] { background: var(--board); box-shadow: inset 0 3px var(--mark); }
 .row button { margin-left: auto; background: none; }
 .row abbr { display: none; text-decoration: none; }
 /* A phone has room for each team's logo and abbreviation. */
@@ -24,7 +24,6 @@
   .long, .crowded .rest { display: none; }
 }
 @media (max-width: 400px) { .row :is(a, button) { gap: 5px; padding-inline: 7px; font-size: 15.5px; } }
-
 @media (max-width: 350px) { .crowded img { display: none; } }
 
 .dialog {

@@ -15,9 +15,8 @@
 .games a { display: flex; align-items: center; gap: 9px; font-weight: 600; text-decoration-color: transparent; }
 .games a:hover { text-decoration-color: currentColor; }
 .away { justify-content: flex-end; }
-.side { display: flex; align-items: center; gap: 9px; }
 /* The bars start at the line between the two teams. */
-.side { margin-left: -14px; }
+.side { display: flex; align-items: center; gap: 9px; margin-left: -14px; }
 .left { flex-direction: row-reverse; margin: 0 -14px 0 0; }
 .side .bar { flex: none; }
 .post { align-self: stretch; margin: -7px 0; background: var(--rule); }

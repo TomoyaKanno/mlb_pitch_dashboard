@@ -1,7 +1,7 @@
 import {BoardSection} from "./Board";
 import {Plate, PlateLegend, RELIEF_OUTING, START} from "./PlateGrid";
 import type {Outing} from "../contract";
-import {fullDate, monthName} from "../lib/format";
+import {fullDate, monthName, shortMonth} from "../lib/format";
 import css from "./SeasonCalendar.module.css";
 
 const daysIn = (month: string) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate();
@@ -25,11 +25,11 @@ export function SeasonCalendar({outings, first, last}: {outings: readonly Outing
           key={month} role="group" aria-label={monthName(`${month}-01`)}
           className={`${css.month} ${`${month}-16` < first ? css.late : ""} ${`${month}-17` > last ? css.early : ""}`}
         >
-          <span>{monthName(`${month}-01`).slice(0, 3)}<i> 1</i></span>
+          <span>{shortMonth(`${month}-01`)}<i> 1</i></span>
           {Array.from({length: daysIn(month)}, (_, index) => {
             const date = `${month}-${String(index + 1).padStart(2, "0")}`;
             const played = days.get(date);
-            const second = index === 16 ? <span key="second" className={css.second} aria-hidden="true">{monthName(date).slice(0, 3)} 17</span> : null;
+            const second = index === 16 ? <span key="second" className={css.second} aria-hidden="true">{shortMonth(date)} 17</span> : null;
             return [second, (
               <div key={date} className={`${css.day} ${date < first || date > last ? css.off : ""}`} title={played ? fullDate(date) : undefined}>
                 {played ? (

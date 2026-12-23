@@ -125,7 +125,7 @@ export function seasonBand(seasons: readonly PitcherSeason[], lastDay: number): 
 
 // --- Clock -------------------------------------------------------------------
 
-export const GAME_LENGTH_HOURS = 4;
+const GAME_LENGTH_HOURS = 4;
 
 /** Schedule-based guess for a game that may have started since the last refresh. */
 export function gameClock(datetime: string, nowMs: number): "upcoming" | "live" | "over" {
@@ -138,7 +138,7 @@ const STALE_AFTER_HOURS = 36;
 
 /** Whole days since the last refresh, once it is overdue during the season; otherwise 0. */
 export function overdueDays(generatedAt: string, seasonEnd: string, nowMs: number): number {
-  if (dayNumber(dayToDate(nowMs / DAY_MS)) > dayNumber(seasonEnd) + 1) return 0;
+  if (Math.floor(nowMs / DAY_MS) > dayNumber(seasonEnd) + 1) return 0;
   const hours = (nowMs - Date.parse(generatedAt)) / 3_600_000;
   return hours > STALE_AFTER_HOURS ? Math.floor(hours / 24) : 0;
 }
