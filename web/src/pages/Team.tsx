@@ -1,7 +1,8 @@
 import {Fragment, Suspense, useState} from "react";
-import type {ArmGroup, BullpenArm, Club, LastGame, NextGame, RotationArm, Starter, TeamReport} from "../contract";
+import type {ArmGroup, BullpenArm, Club, LastGame, RotationArm, Starter, TeamReport} from "../contract";
 import {Board, BoardSection, Plates} from "../components/Board";
 import {ClubPicker} from "../components/ClubPicker";
+import {BullpenPair} from "../components/Matchup";
 import {PlateGrid, PlateLegend, RELIEF_OUTING, RowTag, START, type GridRow} from "../components/PlateGrid";
 import {Relay} from "../components/Relay";
 import {SeasonOverScene} from "../components/SeasonOverScene";
@@ -175,7 +176,8 @@ function ProbableStarter({starter, team}: {starter: Starter | null; team: string
   );
 }
 
-function NextGameSection({game, club}: {game: NextGame | null; club: Club}) {
+function NextGameSection({report, club}: {report: TeamReport; club: Club}) {
+  const {next_game: game} = report;
   const {postseason_end: seasonEnd} = useMeta();
   const clubs = useClubs();
   const now = useNow();
@@ -205,6 +207,15 @@ function NextGameSection({game, club}: {game: NextGame | null; club: Club}) {
         <ProbableStarter starter={game.probable} team={club.nickname} />
         <ProbableStarter starter={game.opponent_probable} team={rivalName} />
       </div>
+      {report.bullpen_rank && report.opponent_bullpen_rank ? (
+        <div className={css.bullpens}>
+          <h3>Bullpens over three days</h3>
+          <BullpenPair
+            mine={{name: club.nickname, rank: report.bullpen_rank}}
+            theirs={{name: rivalName, rank: report.opponent_bullpen_rank}}
+          />
+        </div>
+      ) : null}
       {rival ? <a className={css.link} href={teamHref(rival.abbreviation)}>See the {rival.nickname} bullpen</a> : null}
     </Section>
   );
@@ -238,7 +249,7 @@ export function TeamPage({abbreviation}: {abbreviation: string | null}) {
       </Board>
       <Pair>
         <LastGameSection game={report.last_game} club={club} />
-        <NextGameSection game={report.next_game} club={club} />
+        <NextGameSection report={report} club={club} />
       </Pair>
       <TrendSection teamId={club.team_id} />
       <Section title="The staff this season" note={`Regular-season pitches thrown for the ${club.nickname}.`}>

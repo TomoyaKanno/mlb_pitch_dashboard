@@ -138,7 +138,7 @@ def record(facts: SeasonFacts, team_id: int) -> tuple[int, int]:
 
 
 def team_report(
-    facts: SeasonFacts, team_id: int, board: BullpenBoard, bullpen_rank: LeagueRank | None = None,
+    facts: SeasonFacts, team_id: int, board: BullpenBoard, ranks: dict[int, LeagueRank],
 ) -> TeamReport:
     as_of_date = facts.as_of_date(team_id)
     wins, losses = record(facts, team_id)
@@ -157,15 +157,17 @@ def team_report(
         ),
         key=lambda row: row.depth_order or 0,
     )
+    upcoming = _next_game(facts, team_id)
     return TeamReport(
         team_id=team_id,
         as_of_date=as_of_date,
         wins=wins,
         losses=losses,
         last_game=_last_game(facts, team_id),
-        next_game=_next_game(facts, team_id),
+        next_game=upcoming,
         bullpen=board,
-        bullpen_rank=bullpen_rank,
+        bullpen_rank=ranks.get(team_id),
+        opponent_bullpen_rank=ranks.get(upcoming.opponent_id) if upcoming else None,
         rotation=[
             _rotation_arm(facts, row.pitcher_id, row.pitcher_name, as_of_date, board.dates) for row in rotation
         ],

@@ -6,11 +6,11 @@
 .brand { display: flex; align-items: center; gap: 10px; font: 800 25px/1 var(--display); text-decoration: none; }
 .nav { display: flex; gap: 28px; }
 .nav a { padding: 6px 0 4px; border-bottom: 4px solid transparent; font-size: 18px; font-weight: 600; text-decoration: none; }
-.nav a:hover { border-color: var(--rule); }
+.nav a:not([aria-current]):hover { border-color: var(--rule); }
 .nav [aria-current] { border-color: var(--ink); font-weight: 750; }
 
 .notice { margin-bottom: 14px; padding: 11px 16px; background: var(--lamp); color: var(--lamp-ink); font-weight: 600; }
-.message { padding: 60px 0; }
+.message { padding: 60px var(--gutter); }
 .message h1 { font-size: 46px; }
 .message p { margin-top: 10px; }
 .message button { min-height: 44px; margin-top: 18px; padding: 0 22px; background: var(--board); color: var(--chalk); font-weight: 700; }
@@ -28,8 +28,8 @@
     border-top: 3px solid var(--seam);
   }
   .nav a { flex: 1 1 auto; margin-top: -3px; padding: 15px 4px 15px; border: 0; border-top: 3px solid transparent; font-size: 16.5px; line-height: 1.2; text-align: center; }
-  .nav a:hover { border-color: transparent; }
-  .nav [aria-current] { border-color: var(--lamp) !important; }
+  .nav a:not([aria-current]):hover { border-color: transparent; }
+  .nav [aria-current] { border-color: var(--lamp); }
   .header { padding: 12px 0 12px; }
   .brand { font-size: 22px; }
   .main { --edge: 0px; padding: 0 0 calc(72px + env(safe-area-inset-bottom)); }

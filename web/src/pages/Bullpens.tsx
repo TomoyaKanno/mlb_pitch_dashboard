@@ -1,11 +1,12 @@
 import {Fragment, useState} from "react";
 import type {BullpenLoad, BullpensReport} from "../contract";
 import {Board, BoardSection} from "../components/Board";
+import {UpcomingGames} from "../components/Matchup";
 import {BULLPEN_DAY, PlateGrid, PlateLegend, type GridRow} from "../components/PlateGrid";
 import {Logo, MoreButton, Section, Tabs} from "../components/ui";
 import {rankIn} from "../lib/briefing";
 import {useClubs, useData, useMeta} from "../lib/data";
-import {integer, ordinal, shortDate, surnames, weekday} from "../lib/format";
+import {integer, ordinal, surnames, weekday} from "../lib/format";
 import {teamHref} from "../lib/route";
 import {trailing} from "../lib/workload";
 import css from "./Bullpens.module.css";
@@ -28,14 +29,14 @@ function Summary({teams}: {teams: readonly BullpenLoad[]}) {
   const [most, least] = [ranked[0]!, ranked.at(-1)!];
   const mine = teams.filter((team) => favorites.includes(team.team_id) && team !== most && team !== least)
     .toSorted((a, b) => favorites.indexOf(a.team_id) - favorites.indexOf(b.team_id));
-  const used = most.next_date ? "have used" : "used";
+  const used = most.next_game ? "have used" : "used";
   return (
     <>
-      {most.next_date ? "" : "At the end of their own seasons, "}{most.next_date ? "The" : "the"} {name(most)} {used} their bullpen most,
-      throwing {integer.format(load(most))} relief pitches in three days. The {name(least)} {most.next_date ? "are" : "were"} at the other end, with {integer.format(load(least))}.
+      {most.next_game ? "" : "At the end of their own seasons, "}{most.next_game ? "The" : "the"} {name(most)} {used} their bullpen most,
+      throwing {integer.format(load(most))} relief pitches in three days. The {name(least)} {most.next_game ? "are" : "were"} at the other end, with {integer.format(load(least))}.
       {mine.length ? <> {mine.map((team, index) => (
         <Fragment key={team.team_id}>
-          {index === 0 ? "The " : index === mine.length - 1 ? " and the " : ", the "}{name(team)} {index ? "" : most.next_date ? "rank " : "ranked "}{ordinal(rankIn(loads, load(team)))}
+          {index === 0 ? "The " : index === mine.length - 1 ? " and the " : ", the "}{name(team)} {index ? "" : most.next_game ? "rank " : "ranked "}{ordinal(rankIn(loads, load(team)))}
         </Fragment>
       ))}.</> : null}
     </>
@@ -88,12 +89,9 @@ function Arms({teams}: {teams: readonly BullpenLoad[]}) {
   return (
     <>
       <ul className={css.arms}>
-        {(all || !mine.length ? [...mine, ...others] : mine).map(({team_id: id, glance, dates, next_date: next, next_opponent_id: opponent, next_is_home: home}) => (
+        {(all || !mine.length ? [...mine, ...others] : mine).map(({team_id: id, glance, dates, next_game: next}) => (
           <li key={id}>
-            <div>
-              <h3><a href={teamHref(club(id)!.abbreviation)}><Logo teamId={id} size={24} />{club(id)!.nickname}</a></h3>
-              {next ? <p className={css.next}>{home ? "Home to" : "At"} the {club(opponent!)?.nickname ?? "winner of another series"}, {shortDate(next)}</p> : null}
-            </div>
+            <h3><a href={teamHref(club(id)!.abbreviation)}><Logo teamId={id} size={24} />{club(id)!.nickname}</a></h3>
             <dl>
               <div><dt>{next ? `Pitched ${weekday(dates.at(-1)!)}` : "Pitched the last day"}</dt>{names(glance.last_day)}</div>
               <div><dt>Two days in a row</dt>{names(glance.back_to_back)}</div>
@@ -114,8 +112,8 @@ export function BullpensPage() {
   const [order, setOrder] = useState<Order>("3");
   const value = (team: BullpenLoad) => (order === "rested" ? team.glance.idle.length : trailing(team.pitches, Number(order)));
   const ranked = teams.toSorted((a, b) => value(b) - value(a) || load(b) - load(a));
-  const playing = ranked.filter((team) => team.next_date);
-  const finished = ranked.filter((team) => !team.next_date);
+  const playing = ranked.filter((team) => team.next_game);
+  const finished = ranked.filter((team) => !team.next_game);
   const main = playing.length ? playing : finished;
   const ownDays = "The columns count down the last 14 days of each team's own season.";
   return (
@@ -130,6 +128,11 @@ export function BullpensPage() {
           <BoardSection title="Season over" note={ownDays}><LeagueGrid teams={finished} order={order} /></BoardSection>
         ) : null}
       </Board>
+      {playing.length ? (
+        <Section title="Next games" note="Relief pitches by both bullpens over the last three days, away on the left and home on the right.">
+          <UpcomingGames teams={playing} />
+        </Section>
+      ) : null}
       <Section title="Who has pitched" note="Active relievers on each team's depth chart. Openers count as relief, and planned bulk pitchers count as starters.">
         <Arms teams={main} />
       </Section>

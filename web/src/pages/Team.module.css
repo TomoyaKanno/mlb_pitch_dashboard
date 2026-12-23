@@ -20,7 +20,8 @@
 .starts i { width: 100%; background: var(--mark); }
 .starts li:last-child i { background: var(--ink); }
 .starts small { color: var(--ink-2); font: 550 14px/1 var(--figures); white-space: nowrap; }
-.link { display: inline-block; margin-top: 22px; font-weight: 650; }
+.bullpens { margin-top: 36px; }
+.link { display: inline-block; margin-top: 16px; font-weight: 650; }
 .trend { margin-bottom: 18px; }
 .status { margin-left: 8px; padding: 2px 8px 1px; background: var(--ink); color: var(--page); font: 650 16px/1.2 var(--figures); }
 @media (max-width: 560px) {

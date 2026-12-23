@@ -74,7 +74,7 @@ def build_files(
     ranks = bullpen_ranks(bullpens)
     for team_id, board in boards.items():
         path = f"teams/{CLUBS[team_id].abbreviation.lower()}.json"
-        yield path, team_report(facts, team_id, board, ranks.get(team_id))
+        yield path, team_report(facts, team_id, board, ranks)
     yield "bullpens.json", bullpens
     yield "season.json", season_report(facts)
     yield "trends.json", trends_report(facts)

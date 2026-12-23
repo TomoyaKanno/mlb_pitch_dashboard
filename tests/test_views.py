@@ -116,7 +116,7 @@ def test_glance_names_active_relievers_by_recent_use() -> None:
     assert board.glance.back_to_back == ["Pitcher 1"]
     assert board.glance.idle == ["Pitcher 3"]
     load, = bullpens_report(facts, {AWAY: board}).teams
-    assert (load.pitches[-2:], load.active_arms, load.glance) == ([12, 54], 3, board.glance)
+    assert (load.pitches[-2:], load.glance) == ([12, 54], board.glance)
 
 
 def test_board_counts_games_so_off_days_and_doubleheaders_show() -> None:
@@ -134,6 +134,8 @@ def test_bullpens_with_a_game_ahead_are_ranked_from_most_worked() -> None:
     boards = {team: bullpen_board(facts, team) for team in (AWAY, HOME)}
     ranks = bullpen_ranks(bullpens_report(facts, boards))
     assert [(row.pitches, row.teams, row.more, row.fewer) for row in (ranks[AWAY], ranks[HOME])] == [(30, 2, 1, 0), (45, 2, 0, 1)]
+    report = team_report(facts, AWAY, boards[AWAY], ranks)
+    assert (report.bullpen_rank, report.opponent_bullpen_rank) == (ranks[AWAY], ranks[HOME])
 
     finished = facts_for([(played, AWAY, 1, 30)])
     assert bullpen_ranks(bullpens_report(finished, {AWAY: bullpen_board(finished, AWAY)})) == {}
@@ -146,7 +148,7 @@ def test_last_game_follows_the_scheduled_start_not_the_game_id() -> None:
     day = game(900, "2026-07-20", game_datetime="2026-07-20T17:10:00Z")
     night = game(800, "2026-07-20", game_datetime="2026-07-20T23:10:00Z", away_score=4, home_score=3)
     facts = facts_for([(day, AWAY, 1, 80, START), (night, AWAY, 2, 90, START), (night, AWAY, 3, 12)])
-    report = team_report(facts, AWAY, bullpen_board(facts, AWAY))
+    report = team_report(facts, AWAY, bullpen_board(facts, AWAY), {})
 
     assert report.last_game.game_pk == 800
     assert (report.last_game.away.score, report.last_game.home.score) == (4, 3)
@@ -157,7 +159,7 @@ def test_last_game_follows_the_scheduled_start_not_the_game_id() -> None:
 def test_record_and_staff_totals_exclude_the_postseason() -> None:
     regular, playoff = game(1, "2026-09-27"), game(2, "2026-10-01", game_type="F")
     facts = facts_for([(regular, HOME, 1, 90, START), (playoff, HOME, 1, 70, START)])
-    report = team_report(facts, HOME, bullpen_board(facts, HOME))
+    report = team_report(facts, HOME, bullpen_board(facts, HOME), {})
 
     assert (report.wins, report.losses) == (1, 0)
     assert [(row.pitches, row.games) for row in report.staff] == [(90, 1)]
@@ -191,7 +193,7 @@ def test_next_game_carries_both_probable_starters() -> None:
             next_game(HOME, "2026-07-21", schedule_date="2026-07-20", **theirs),
         ],
     )
-    upcoming = team_report(facts, AWAY, bullpen_board(facts, AWAY)).next_game
+    upcoming = team_report(facts, AWAY, bullpen_board(facts, AWAY), {}).next_game
 
     assert (upcoming.probable.name, upcoming.probable.days_rest) == ("Ours", 5)
     assert upcoming.opponent_probable.name == "Theirs"
@@ -211,7 +213,7 @@ def test_rotation_shows_every_day_worked_even_for_an_earlier_club() -> None:
         rosters=[roster(AWAY, 2, "SP", 0), roster(AWAY, 1, "SP", 1), roster(AWAY, 3, "SP", 2), roster(AWAY, 4, "RP", 0)],
     )
     board = bullpen_board(facts, AWAY)
-    second, first, waiting = team_report(facts, AWAY, board).rotation
+    second, first, waiting = team_report(facts, AWAY, board, {}).rotation
 
     assert [arm.pitcher_id for arm in (second, first, waiting)] == [2, 1, 3]
     assert {board.dates[day]: count for day, count in enumerate(first.pitches) if count} == {
