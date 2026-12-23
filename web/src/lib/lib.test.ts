@@ -8,7 +8,7 @@ describe("format", () => {
     expect([innings(0), innings(17), innings(27)]).toEqual(["0.0", "5.2", "9.0"]);
     expect(era({earned_runs: 2, outs: 17})).toBe("3.18");
     expect(era({earned_runs: 3, outs: 0})).toBe("—");
-    expect([signed(1.25, decimal), signed(-2, decimal), signed(0, decimal)]).toEqual(["+1.3", "−2.0", "0.0"]);
+    expect([1.25, -2, 0, 0.04, -0.04].map((value) => signed(value, decimal))).toEqual(["+1.3", "−2.0", "0.0", "0.0", "0.0"]);
   });
 
   it("keeps suffixes and compound surnames together", () => {

@@ -9,6 +9,7 @@ import {rangeTicks} from "../lib/workload";
 import css from "./StaffScatter.module.css";
 
 const PLATE = {width: 31, height: 20};
+const TOTAL_LABEL = {width: 52, height: 16};
 const MARGIN = {top: 40, right: 8, bottom: 46, left: 34};
 
 /**
@@ -49,11 +50,18 @@ export function StaffScatter({teams}: {teams: readonly TeamSeason[]}) {
           <g transform={`translate(${MARGIN.left} ${MARGIN.top})`}>
             {totals.map((total) => {
               // Where the line of equal totals enters and leaves the plot.
-              const left = Math.max(x0, total - y1), right = Math.min(x1, total - y0);
+              const [left, right] = [Math.max(x0, total - y1), Math.min(x1, total - y0)];
+              // Name the line at an end that no plate covers, if it has one.
+              const label = [
+                {x: px(left) + 30, y: py(total - left) + 12},
+                {x: px(right) - 30, y: py(total - right) - 14},
+              ].find((end) => places.every((place) => (
+                Math.abs(place.x - end.x) > (PLATE.width + TOTAL_LABEL.width) / 2 || Math.abs(place.y - end.y) > (PLATE.height + TOTAL_LABEL.height) / 2
+              )));
               return (
                 <g key={total}>
                   <line className={css.total} x1={px(left)} y1={py(total - left)} x2={px(right)} y2={py(total - right)} />
-                  <text x={px(left) + 5} y={py(total - left) + (left === x0 ? 18 : -6)}>{total} in all</text>
+                  {label ? <text x={label.x} y={label.y + 5} textAnchor="middle">{total} in all</text> : null}
                 </g>
               );
             })}

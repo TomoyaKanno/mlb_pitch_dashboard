@@ -5,8 +5,10 @@ const oneDecimal = new Intl.NumberFormat("en-US", {minimumFractionDigits: 1, max
 export const decimal = (value: number) => oneDecimal.format(value);
 export const percent = (share: number) => `${oneDecimal.format(share * 100)}%`;
 
+/** A difference with its sign, unless it rounds to nothing. */
 export function signed(value: number, format: (value: number) => string): string {
-  return value > 0 ? `+${format(value)}` : value < 0 ? `−${format(-value)}` : format(0);
+  const size = format(Math.abs(value));
+  return size === format(0) ? size : `${value > 0 ? "+" : "−"}${size}`;
 }
 
 /** Calendar dates in the data have no time zone, so they are read and shown as UTC. */
