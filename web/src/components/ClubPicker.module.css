@@ -21,7 +21,7 @@
   .row { gap: 3px; }
   .row :is(a, button) { gap: 6px; padding: 8px 9px 7px; font-size: 16px; }
   .row abbr { display: inline; }
-  .long, .crowded button span { display: none; }
+  .long, .crowded .rest { display: none; }
 }
 @media (max-width: 400px) { .row :is(a, button) { gap: 5px; padding-inline: 7px; font-size: 15.5px; } }
 

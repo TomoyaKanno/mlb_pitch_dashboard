@@ -11,7 +11,9 @@
   border-bottom: 3px solid var(--seam);
 }
 .logo { align-self: center; }
-.logo img { width: clamp(46px, 8.4cqi, 100px); height: auto; aspect-ratio: 1; }
+/* MLB's files leave a wide margin around each logo, so this one overlaps its space. */
+.logo { width: clamp(46px, 8.4cqi, 100px); }
+.logo img { width: 136%; height: auto; margin: -18%; aspect-ratio: 1; }
 .top > :last-child:not(h1) { margin-left: auto; }
 /* Painted lettering that spans the board on a phone. */
 .title {
