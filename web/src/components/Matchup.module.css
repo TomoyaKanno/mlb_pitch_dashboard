@@ -1,0 +1,32 @@
+/* One bar per bullpen, on a scale shared by every matchup on the page. */
+.pair { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 12px; margin-top: 12px; }
+.pair dt { font-weight: 600; }
+.pair dd { display: contents; }
+.pair b, .games b { font: 750 25px/1 var(--figures); }
+.pair small { grid-column: 2 / -1; margin: -4px 0 6px; color: var(--ink-2); font-size: 16px; }
+.bar { height: 24px; background: var(--mark); }
+.mine { background: var(--ink); }
+
+/* Away on the left, home on the right, the bullpens back to back between them. */
+.day + .day { margin-top: 26px; }
+.day h3 { margin-bottom: 8px; }
+.games li { display: grid; grid-template-columns: 1fr minmax(0, 1.4fr) 2px minmax(0, 1.4fr) 1fr 84px; align-items: center; gap: 0 14px; padding: 7px 0; border-bottom: 1.5px solid var(--rule); }
+.games li:first-child { border-top: 1.5px solid var(--rule); }
+.games a { display: flex; align-items: center; gap: 9px; font-weight: 600; text-decoration-color: transparent; }
+.games a:hover { text-decoration-color: currentColor; }
+.away { justify-content: flex-end; }
+.side { display: flex; align-items: center; gap: 9px; }
+/* The bars start at the line between the two teams. */
+.side { margin-left: -14px; }
+.left { flex-direction: row-reverse; margin: 0 -14px 0 0; }
+.side .bar { flex: none; }
+.post { align-self: stretch; margin: -7px 0; background: var(--rule); }
+.games time { color: var(--ink-2); font-size: 16px; text-align: right; }
+.short { display: none; }
+@media (max-width: 700px) {
+  .games li { grid-template-columns: 46px minmax(0, 1fr) 2px minmax(0, 1fr) 46px; gap: 0 8px; }
+  .games img, .games time, .long { display: none; }
+  .short { display: inline; }
+  .side { gap: 6px; margin-left: -8px; }
+  .left { margin: 0 -8px 0 0; }
+}

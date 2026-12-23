@@ -3,11 +3,12 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Any
 
-from ..contract import BullpenArm, BullpenBoard, BullpenLoad, BullpensReport, Glance
+from ..contract import BullpenArm, BullpenBoard, BullpenLoad, BullpensReport, Glance, LeagueRank, UpcomingGame
 from ..schema import RosterPitcherRecord
 from .facts import SeasonFacts
 
 BOARD_DAYS = 14
+RANK_DAYS = 3
 RELIEF_ROLES = {"RP", "CP"}
 STATUS_BADGES = {
     "D7": "IL", "D10": "IL", "D15": "IL", "D60": "IL", "RM": "Minors", "40M": "Inactive",
@@ -45,9 +46,11 @@ def bullpen_board(facts: SeasonFacts, team_id: int) -> BullpenBoard:
     pitches: dict[int, list[int]] = defaultdict(lambda: [0] * BOARD_DAYS)
     start_days: dict[int, set[int]] = defaultdict(set)
     listed: set[int] = set()
+    games: dict[str, set[int]] = {day: set() for day in dates}
     for row in reversed(facts.by_team[team_id]):
         if row.game_date < dates[0]:
             break
+        games[row.game_date].add(row.game_pk)
         pitches[row.pitcher_id][index[row.game_date]] += row.pitches
         if row.official_started:
             start_days[row.pitcher_id].add(index[row.game_date])
@@ -86,7 +89,9 @@ def bullpen_board(facts: SeasonFacts, team_id: int) -> BullpenBoard:
         return (group_order[arm.group], *loads, arm.name, arm.pitcher_id)
 
     arms.sort(key=freshness_last)
-    return BullpenBoard(dates=dates, glance=_glance(arms), arms=arms)
+    return BullpenBoard(
+        dates=dates, games=[len(games[day]) for day in dates], glance=_glance(arms), arms=arms,
+    )
 
 
 def _glance(arms: list[BullpenArm]) -> Glance:
@@ -113,12 +118,30 @@ def bullpens_report(facts: SeasonFacts, boards: dict[int, BullpenBoard]) -> Bull
                 team_id=team_id,
                 as_of_date=facts.as_of_date(team_id),
                 dates=board.dates,
+                games=board.games,
                 pitches=pitches,
                 glance=board.glance,
-                active_arms=sum(arm.group == "active" for arm in board.arms),
-                next_date=upcoming.game_date if upcoming else None,
-                next_opponent_id=upcoming.opponent_id if upcoming else None,
-                next_is_home=upcoming.is_home if upcoming else False,
+                next_game=UpcomingGame(
+                    game_pk=upcoming.game_pk,
+                    date=upcoming.game_date,
+                    datetime=upcoming.game_datetime,
+                    opponent_id=upcoming.opponent_id,
+                    is_home=upcoming.is_home,
+                ) if upcoming else None,
             )
         )
     return BullpensReport(teams=teams)
+
+
+def bullpen_ranks(report: BullpensReport) -> dict[int, LeagueRank]:
+    """Where each playing team's last three days of relief stand in the league."""
+    loads = {team.team_id: sum(team.pitches[-RANK_DAYS:]) for team in report.teams if team.next_game}
+    return {
+        team_id: LeagueRank(
+            pitches=load,
+            teams=len(loads),
+            more=sum(other > load for other in loads.values()),
+            fewer=sum(other < load for other in loads.values()),
+        )
+        for team_id, load in loads.items()
+    }

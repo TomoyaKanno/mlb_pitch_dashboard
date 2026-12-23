@@ -1,19 +1,23 @@
 // Opens every page of the built site in Chrome, at phone and desktop size, and
-// fails on script errors, missing content, or sideways overflow. Runs before
-// each deploy, so a broken build never replaces the published site.
+// fails on script errors, missing content, sideways overflow, or accessibility
+// problems such as low contrast. Runs before each deploy, so a broken build
+// never replaces the published site.
 //
 // Set SMOKE_SCREENSHOTS to a folder to keep a picture of each page.
 import {readFile} from "node:fs/promises";
+import {createRequire} from "node:module";
 import {chromium} from "playwright-core";
 import {preview} from "vite";
 
-const TREND = ".trend svg .line.main, .trend-pending"; // no line in the first two weeks
+const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
+const row = (table, number = 1) => `[data-table="${table}"] tbody tr:nth-child(${number})`;
+const TREND = '[data-trend="ready"] svg path, [data-trend="pending"]'; // no line in the first two weeks
 const PAGES = [
-  {hash: "", expect: [".glance dd", ".lines tbody tr", ".board .heat.used", ".rotation li", TREND, ".staff tbody tr"]},
-  {hash: "#/bullpens", expect: [".league-bullpens .heat.used", ".league-bullpens tbody th a"]},
-  {hash: "#/season", expect: [".ranking tbody tr:nth-child(30)"], click: ".row-toggle", then: [TREND]},
-  {hash: "#/pitchers", expect: [".pitchers tbody tr:nth-child(50)"], click: ".pitchers .pitcher-link", then: [".outings tbody tr", ".chart svg .line.main"]},
-  {hash: "#/roles", expect: [".rules li"]},
+  {hash: "", expect: ["[data-board] h1", "[data-board] table", row("last-game"), TREND, row("staff")], click: "text=All teams", then: ["dialog[open] li:nth-child(5)"]},
+  {hash: "#/bullpens", expect: ["[data-board] table tbody th a"], click: "text=Rested arms", then: ['button[aria-pressed="true"]:text("Rested arms")']},
+  {hash: "#/season", expect: ["[data-board] svg a:nth-of-type(30)", row("ranking", 30)], click: `${row("ranking")} button`, then: [TREND]},
+  {hash: "#/pitchers", expect: [row("pitchers", 50)], click: `${row("pitchers")} th a`, then: [row("outings"), "[data-board] [role=group]", "main svg path"]},
+  {hash: "#/roles", expect: ["[data-board] dl", "main h3"]},
 ];
 const SIZES = [
   {name: "phone", viewport: {width: 375, height: 812}, isMobile: true, hasTouch: true, deviceScaleFactor: 2},
@@ -33,20 +37,27 @@ async function visit(page, where, url, action) {
   await action();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   if (overflow > 0) problems.push(`${where}: page is ${overflow}px wider than the screen`);
-  // Only the 14-day board is meant to scroll; every other table fits its card.
-  const wide = await page.evaluate(() => [...document.querySelectorAll("table:not(.board)")]
+  const wide = await page.evaluate(() => [...document.querySelectorAll("table")]
     .map((table) => {
       const parent = getComputedStyle(table.parentElement);
       const room = table.parentElement.clientWidth - parseFloat(parent.paddingLeft) - parseFloat(parent.paddingRight);
-      return [table.className, Math.round(table.getBoundingClientRect().width - room)];
+      return [table.dataset.table ?? table.caption?.textContent ?? "", Math.round(table.scrollWidth - room)];
     })
     .filter(([, extra]) => extra > 0));
   for (const [table, extra] of wide) problems.push(`${where}: table "${table}" is ${extra}px too wide`);
 }
 
+async function checkAccess(page, where) {
+  await page.addScriptTag({path: AXE});
+  const violations = await page.evaluate(() => window.axe.run().then((result) => result.violations.map(({id, nodes}) => (
+    `${id}: ${nodes.slice(0, 3).map((node) => `${node.target.join(" ")} (${node.any[0]?.message ?? node.failureSummary})`).join("; ")}${nodes.length > 3 ? ` and ${nodes.length - 3} more` : ""}`
+  ))));
+  problems.push(...violations.map((violation) => `${where}: ${violation}`));
+}
+
 for (const {name, ...device} of SIZES) {
   for (const colorScheme of name === "phone" ? ["light", "dark"] : ["light"]) {
-    const context = await browser.newContext({...device, colorScheme});
+    const context = await browser.newContext({...device, colorScheme, reducedMotion: "reduce"});
     const page = await context.newPage();
     // Open the site at the moment its data was generated, whatever today is.
     await page.clock.setFixedTime(new Date(Date.parse(meta.generated_at) + 3_600_000));
@@ -69,9 +80,11 @@ for (const {name, ...device} of SIZES) {
           for (const selector of expect) await page.waitForSelector(selector, {timeout: 10_000, state: "attached"});
           const file = `${screenshots}/${name}-${colorScheme}-${hash.replace(/\W+/g, "") || "home"}`;
           if (screenshots) await page.screenshot({path: `${file}.png`, fullPage: true});
+          await checkAccess(page, where);
           if (!click) return;
           await page.locator(click).first().click();
           for (const selector of then) await page.waitForSelector(selector, {timeout: 10_000, state: "attached"});
+          await checkAccess(page, `${where}, opened`);
           if (screenshots) await page.screenshot({path: `${file}-open.png`, fullPage: true});
         });
       } catch (error) {
@@ -91,7 +104,7 @@ try {
   await retry.waitFor({timeout: 10_000});
   await page.unroute("**/data/season.json*");
   await retry.click();
-  await page.waitForSelector(".ranking tbody tr", {timeout: 10_000});
+  await page.waitForSelector(row("ranking"), {timeout: 10_000});
 } catch (error) {
   problems.push(`failed download: ${error.message.split("\n")[0]}`);
 }

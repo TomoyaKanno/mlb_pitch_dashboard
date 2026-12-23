@@ -1,0 +1,27 @@
+.controls { margin: 20px 0 6px; }
+.team { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.short { display: none; }
+.favorite { color: var(--lamp); }
+/* Follows the grid, which narrows with the board rather than the screen. */
+@container (max-width: 700px) {
+  .long { display: none; }
+  .short { display: inline; }
+}
+
+/* Every team's arms, sorted into who pitched and who did not. */
+.arms { display: grid; }
+.arms li { display: grid; grid-template-columns: 190px repeat(3, minmax(0, 1fr)); gap: 4px 28px; padding: 13px 0 12px; border-top: 1.5px solid var(--rule); }
+.arms li:last-child { border-bottom: 1.5px solid var(--rule); }
+.arms h3 { font: 650 18px/1.45 var(--text); }
+.arms h3 a { display: flex; align-items: center; gap: 9px; text-decoration-color: transparent; }
+.arms h3 a:hover { text-decoration-color: currentColor; }
+.arms dl { display: contents; }
+.arms dt { display: block; color: var(--ink-2); font-size: 15px; line-height: 1.5; }
+.arms dd { text-wrap: pretty; }
+.arms b { font: 750 21px/1 var(--figures); }
+.none { color: var(--ink-2); }
+@media (max-width: 860px) {
+  .arms li { grid-template-columns: 1fr; padding: 16px 0 14px; }
+  .arms dl div { display: grid; grid-template-columns: 116px 1fr; gap: 12px; }
+  .arms dt { padding-top: 1px; }
+}

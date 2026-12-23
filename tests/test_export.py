@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from pipeline.clubs import ABBREVIATIONS
+from pipeline.clubs import CLUBS as IDENTITIES
 from pipeline.contract import typescript
 from pipeline.export import NotPublishable, build_files, export_site
 from pipeline.replay import rewind
@@ -14,7 +14,7 @@ from pipeline.storage import write_snapshot
 from tests.factories import NOW, appearance, game, next_game, roster, snapshot
 
 ROOT = Path(__file__).resolve().parents[1]
-CLUBS = list(ABBREVIATIONS)
+CLUBS = list(IDENTITIES)
 
 
 def league_day(day: str, first_pk: int, season: int = 2026) -> tuple[list, list]:
@@ -78,7 +78,9 @@ def test_linked_pitchers_have_a_page_before_their_first_outing() -> None:
     assert "pitchers/5002.json" not in files  # a 40-man player no page lists
 
 
-def test_export_writes_every_page_for_every_club_and_pitcher(tmp_path) -> None:
+def test_export_writes_every_page_for_every_club_and_pitcher(tmp_path, monkeypatch) -> None:
+    asked: list[tuple[int, int]] = []
+    monkeypatch.setattr("pipeline.export.portraits_available", lambda pair: bool(asked.append(pair)))
     for season in (2023, 2024, 2025, 2026):
         write_snapshot(league(season, [f"{season}-07-18", f"{season}-07-19"]), metadata(), tmp_path / "in")
     out = tmp_path / "out"
@@ -92,6 +94,8 @@ def test_export_writes_every_page_for_every_club_and_pitcher(tmp_path) -> None:
     assert count == len(files) == 6 + 30 + 60
     assert not (out / "stale").exists()
     assert {"meta.json", "bullpens.json", "season.json", "trends.json", "pitchers.json", "reviews.json"} < files
+    assert json.loads((out / "meta.json").read_text())["portraits"] is False
+    assert len(asked) == 1 and len(set(asked[0])) == 2
     team = json.loads((out / "teams/lad.json").read_text())
     assert team["team_id"] == 119
     assert [arm["name"] for arm in team["bullpen"]["arms"]] == ["Pitcher 1191"]

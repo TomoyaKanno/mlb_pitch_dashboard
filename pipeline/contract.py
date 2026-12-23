@@ -38,7 +38,9 @@ class Line:
 class Club:
     team_id: int
     name: str
+    nickname: str
     abbreviation: str
+    division: str
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -60,6 +62,7 @@ class Meta:
     regular_season_end: str
     postseason_end: str
     favorite_team_ids: list[int]
+    portraits: bool
     clubs: list[Club]
 
 
@@ -151,9 +154,30 @@ class BullpenArm:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class BullpenBoard:
+    """``games`` counts the team's games on each date, so off days show."""
+
     dates: list[str]
+    games: list[int]
     glance: Glance
     arms: list[BullpenArm]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class LeagueRank:
+    """A bullpen's last three days among teams with a game ahead, who share a calendar."""
+
+    pitches: int
+    teams: int
+    more: int  # teams whose bullpens threw more
+    fewer: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RotationArm(Starter):
+    """All recent work, for any team, on the bullpen board's dates."""
+
+    pitches: list[int]
+    start_days: list[int]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -175,11 +199,22 @@ class TeamReport:
     last_game: LastGame
     next_game: NextGame | None
     bullpen: BullpenBoard
-    rotation: list[Starter]
+    bullpen_rank: LeagueRank | None
+    opponent_bullpen_rank: LeagueRank | None
+    rotation: list[RotationArm]
     staff: list[PitcherTotals]
 
 
 # --- bullpens.json -----------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UpcomingGame:
+    game_pk: int
+    date: str
+    datetime: str
+    opponent_id: int
+    is_home: bool
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -189,12 +224,10 @@ class BullpenLoad:
     team_id: int
     as_of_date: str
     dates: list[str]
+    games: list[int]
     pitches: list[int]
     glance: Glance
-    active_arms: int
-    next_date: str | None
-    next_opponent_id: int | None
-    next_is_home: bool
+    next_game: UpcomingGame | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

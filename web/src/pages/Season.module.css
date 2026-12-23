@@ -1,0 +1,34 @@
+.controls { display: flex; flex-wrap: wrap; gap: 10px 36px; margin-bottom: 18px; }
+.toggle { display: flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; font-weight: 550; }
+.toggle input { width: 18px; height: 18px; accent-color: var(--mark); }
+
+.ranking td, .ranking th { padding-block: 7px; }
+.ranking .team { width: 230px; }
+.ranking .value { width: 92px; }
+.row { display: grid; grid-template-columns: 26px auto 1fr; align-items: center; gap: 10px; width: 100%; min-height: 32px; text-align: left; font-weight: 600; }
+.row:hover span { text-decoration: underline 1.5px; text-underline-offset: .18em; }
+.rank { color: var(--ink-2); font: 650 19px/1 var(--figures); text-decoration: none !important; }
+.favorite .row { font-weight: 800; }
+.favorite .rank { color: var(--ink); }
+.bar { display: grid; grid-template-columns: 1fr 62px; align-items: center; gap: 10px; }
+.track { position: relative; height: 22px; }
+.track::before { content: ""; position: absolute; inset: -8px auto -8px 50%; border-left: 2px solid var(--rule); }
+.track i { position: absolute; top: 0; bottom: 0; background: var(--mark); }
+.track .below { background: none; box-shadow: inset 0 0 0 2px var(--mark); }
+.favorite .track i { background: var(--ink); }
+.favorite .track .below { background: none; box-shadow: inset 0 0 0 2px var(--ink); }
+.difference { font: 650 19px/1 var(--figures); }
+.ranking tbody .detail > td { padding: 22px 0 34px; font: 400 17px/1.45 var(--text); text-align: left; }
+.detail p { max-width: 46em; margin-top: 16px; }
+.games { columns: 2; column-gap: 48px; }
+.games li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1.5px solid var(--rule); break-inside: avoid; }
+.games b { font: 750 23px/1.1 var(--figures); }
+.games span { color: var(--ink-2); }
+@media (max-width: 700px) {
+  .ranking .team { width: 148px; }
+  .ranking .value { width: 58px; }
+  .row { grid-template-columns: 20px auto 1fr; gap: 7px; font-size: 16px; }
+  .row img { width: 20px; height: 20px; }
+  .bar { grid-template-columns: 1fr 44px; gap: 6px; }
+  .games { columns: 1; }
+}

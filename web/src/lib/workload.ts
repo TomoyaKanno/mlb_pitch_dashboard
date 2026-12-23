@@ -8,16 +8,6 @@ export const trailing = (pitches: readonly number[], days: number) => (
   pitches.slice(-days).reduce((total, value) => total + value, 0)
 );
 
-/**
- * Percent of heat color for a workload, against the level that counts as heavy.
- * The ramp skips the mid-tones between the light and solid ends, because
- * neither dark nor light text is legible on them.
- */
-export function heatShare(pitches: number, heavy: number): number {
-  if (pitches < heavy) return Math.round(12 + (pitches / heavy) * 43);
-  return Math.round(90 + Math.min(1, (pitches - heavy) / (heavy * 0.6)) * 10);
-}
-
 // --- Team season framings ----------------------------------------------------
 
 export type Framing = "total" | "sp" | "rp" | "share" | "adjustment";

@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 import shutil
+from collections import Counter
 from collections.abc import Iterator
 from dataclasses import asdict
 from datetime import date
@@ -13,13 +14,14 @@ from typing import Any
 
 from .check import check_persisted_snapshot
 from .classify import load_role_overrides
-from .clubs import ABBREVIATIONS
+from .clubs import CLUBS
 from .contract import Club, Meta, SnapshotStatus
+from .portraits import portraits_available
 from .replay import rewind
 from .schema import SCHEMA_VERSION, Snapshot
 from .storage import load_snapshot
 from .validation import snapshot_coverage
-from .views.bullpen import bullpen_board, bullpens_report
+from .views.bullpen import bullpen_board, bullpen_ranks, bullpens_report
 from .views.facts import SeasonFacts
 from .views.pitchers import SeasonCurves, pitcher_report, pitchers_report
 from .views.reviews import reviews_report
@@ -41,14 +43,15 @@ def build_files(
     favorite_team_ids: list[int],
     overrides: dict[str, dict[str, str]],
     data_commit: str | None,
+    portraits: bool = True,
 ) -> Iterator[tuple[str, Any]]:
     """Yield ``(path, read model)`` for the whole site."""
     if manifest["result"] == "failed":
         raise NotPublishable("the latest refresh failed; keeping the published site")
     facts = SeasonFacts(current)
-    if set(facts.club_names) != set(ABBREVIATIONS):
+    if set(facts.club_names) != set(CLUBS):
         raise NotPublishable(
-            f"all {len(ABBREVIATIONS)} clubs need a completed game; {len(facts.club_names)} have one"
+            f"all {len(CLUBS)} clubs need a completed game; {len(facts.club_names)} have one"
         )
 
     yield "meta.json", Meta(
@@ -60,15 +63,19 @@ def build_files(
         regular_season_end=manifest["season_dates"]["regular_end"],
         postseason_end=manifest["season_dates"]["postseason_end"],
         favorite_team_ids=favorite_team_ids,
+        portraits=portraits,
         clubs=[
-            Club(team_id=team_id, name=name, abbreviation=ABBREVIATIONS[team_id])
+            Club(team_id=team_id, name=name, **CLUBS[team_id]._asdict())
             for team_id, name in sorted(facts.club_names.items(), key=lambda item: item[1])
         ],
     )
-    boards = {team_id: bullpen_board(facts, team_id) for team_id in ABBREVIATIONS}
+    boards = {team_id: bullpen_board(facts, team_id) for team_id in CLUBS}
+    bullpens = bullpens_report(facts, boards)
+    ranks = bullpen_ranks(bullpens)
     for team_id, board in boards.items():
-        yield f"teams/{ABBREVIATIONS[team_id].lower()}.json", team_report(facts, team_id, board)
-    yield "bullpens.json", bullpens_report(facts, boards)
+        path = f"teams/{CLUBS[team_id].abbreviation.lower()}.json"
+        yield path, team_report(facts, team_id, board, ranks)
+    yield "bullpens.json", bullpens
     yield "season.json", season_report(facts)
     yield "trends.json", trends_report(facts)
     yield "pitchers.json", pitchers_report(facts)
@@ -81,6 +88,15 @@ def build_files(
 def _load(data_dir: Path, season: int) -> Snapshot:
     check_persisted_snapshot(data_dir, season)
     return load_snapshot(data_dir, season)
+
+
+def _busiest_pitchers(snapshot: Snapshot) -> tuple[int, int]:
+    """Two established pitchers, whose photos MLB certainly has."""
+    pitches: Counter[int] = Counter()
+    for row in snapshot.appearances.values():
+        pitches[row.pitcher_id] += row.pitches
+    (first, _), (second, _) = pitches.most_common(2)
+    return first, second
 
 
 def export_site(
@@ -101,6 +117,7 @@ def export_site(
         favorite_team_ids=config["favorite_team_ids"],
         overrides=load_role_overrides(overrides_path, season).overrides,
         data_commit=os.getenv("DASHBOARD_DATA_SHA"),
+        portraits=portraits_available(_busiest_pitchers(current)),
     ):
         target = out_dir / path
         target.parent.mkdir(parents=True, exist_ok=True)
