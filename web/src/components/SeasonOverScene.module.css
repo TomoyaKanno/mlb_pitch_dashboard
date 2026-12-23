@@ -37,7 +37,7 @@
 
 .postseason { background: #0d0a22; }
 .postseason .copy strong { color: #fff8e6; text-shadow: 0 2px 18px rgba(245, 197, 66, .35); }
-.postseason .caption { color: #2a1660; background: var(--lamp); }
+.postseason .caption { color: #2a1660; background: #ffe08a; }
 .postseason .tower { fill: #07051a; }
 .bulb { fill: #fff3c4; filter: drop-shadow(0 0 3px #ffe9b0); }
 .star { fill: #fff8e6; animation: twinkle 4s ease-in-out infinite; }

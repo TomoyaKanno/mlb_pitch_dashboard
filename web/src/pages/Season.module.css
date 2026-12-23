@@ -13,10 +13,10 @@
 .bar { display: grid; grid-template-columns: 1fr 62px; align-items: center; gap: 10px; }
 .track { position: relative; height: 22px; }
 .track::before { content: ""; position: absolute; inset: -8px auto -8px 50%; border-left: 2px solid var(--rule); }
-.track i { position: absolute; top: 0; bottom: 0; background: var(--mark); }
-.track .below { background: none; box-shadow: inset 0 0 0 2px var(--mark); }
-.favorite .track i { background: var(--ink); }
-.favorite .track .below { background: none; box-shadow: inset 0 0 0 2px var(--ink); }
+.track i { position: absolute; top: 0; bottom: 0; background: var(--bar); }
+.track .below { background: none; box-shadow: inset 0 0 0 2px var(--bar); }
+.favorite .track i { background: var(--mark); }
+.favorite .track .below { background: none; box-shadow: inset 0 0 0 2px var(--mark); }
 .difference { font: 650 19px/1 var(--figures); }
 .ranking tbody .detail > td { padding: 22px 0 34px; font: 400 17px/1.45 var(--text); text-align: left; }
 .detail p { max-width: 46em; margin-top: 16px; }

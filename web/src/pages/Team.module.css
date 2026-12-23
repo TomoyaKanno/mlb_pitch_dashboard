@@ -1,10 +1,14 @@
 .score { display: grid; grid-template-columns: auto auto auto; justify-content: start; align-items: center; gap: 5px 14px; margin-bottom: 20px; font-size: 21px; }
 .score a { font-weight: 600; text-decoration-color: transparent; }
 .score a:hover { text-decoration-color: currentColor; }
-.score b { min-width: 60px; margin-left: 10px; padding: 4px 8px 2px; background: var(--board); color: var(--chalk); font: 750 44px/1 var(--figures); text-align: center; }
-.score .lost { color: var(--chalk-2); }
+.score b { min-width: 60px; margin-left: 10px; padding: 4px 8px 2px; background: var(--page-deep); font: 750 44px/1 var(--figures); text-align: center; }
+.score .lost { color: var(--ink-2); }
 
-.starters { display: grid; gap: 30px; }
+.record { padding-bottom: .04em; font: 750 clamp(32px, 5cqi, 58px)/.84 var(--figures); white-space: nowrap; }
+.whole { white-space: nowrap; }
+.team { display: flex; align-items: center; gap: 7px; }
+
+.starters { display: grid; gap: 22px; }
 .starter { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "photo who starts" "photo rest starts"; align-items: start; column-gap: 14px; }
 .starter > img { grid-area: photo; }
 .who { grid-area: who; align-self: end; }
@@ -17,8 +21,8 @@
 .starts { display: flex; gap: 6px; flex: none; }
 .starts li { display: grid; justify-items: center; align-content: end; gap: 3px; width: 32px; height: 92px; }
 .starts b { font: 700 19px/1 var(--figures); }
-.starts i { width: 100%; background: var(--mark); }
-.starts li:last-child i { background: var(--ink); }
+.starts i { width: 100%; background: var(--bar); }
+.starts li:last-child i { background: var(--mark); }
 .starts small { color: var(--ink-2); font: 550 14px/1 var(--figures); white-space: nowrap; }
 .bullpens { margin-top: 36px; }
 .link { display: inline-block; margin-top: 16px; font-weight: 650; }

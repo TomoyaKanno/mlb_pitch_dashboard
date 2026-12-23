@@ -1,5 +1,5 @@
 import type {LeagueRank, TeamReport} from "../contract";
-import {fullDate, integer, inWords, ordinal, weekday} from "./format";
+import {capitalize, fullDate, integer, inWords, ordinal, weekday} from "./format";
 
 /** A sentence in parts, so the page can link the people in it. */
 export type Piece = string | {person: string};
@@ -7,7 +7,7 @@ export type Piece = string | {person: string};
 const MOST_NAMES = 6;
 
 function people(names: readonly string[], noun = "relievers"): Piece[] {
-  if (names.length > MOST_NAMES) return [`${inWords(names.length)[0]!.toUpperCase()}${inWords(names.length).slice(1)} ${noun}`];
+  if (names.length > MOST_NAMES) return [capitalize(`${inWords(names.length)} ${noun}`)];
   return names.flatMap((person, index) => (
     index === 0 ? [{person}] : [index === names.length - 1 ? " and " : ", ", {person}]
   ));

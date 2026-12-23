@@ -6,13 +6,13 @@
 .day { height: 32px; margin: 0 1.5px; background: var(--slot); }
 .day.off { background: none; }
 .day > * { height: 100%; }
-.numbers { color: var(--chalk-2); font-size: 15px; text-align: center; }
+.numbers { color: var(--ink-2); font-size: 15px; text-align: center; }
 .numbers b { font-weight: 600; }
 @media (max-width: 700px) {
   .month { grid-template-columns: 48px repeat(16, minmax(0, 1fr)); row-gap: 3px; margin-top: 6px; font-size: 16px; }
   .month > span { font-size: 15px; }
   .month i { display: inline; }
-  .second { display: block; color: var(--chalk-2); }
+  .second { display: block; color: var(--ink-2); }
   .day { height: 28px; margin: 0 .75px; }
   .numbers { display: none; }
   /* A half-month outside the season has no row: the label and 16 days before the 17th, or everything from it. */
