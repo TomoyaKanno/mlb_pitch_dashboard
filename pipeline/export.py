@@ -17,7 +17,7 @@ from .classify import load_role_overrides
 from .clubs import CLUBS
 from .contract import Club, Meta, SnapshotStatus
 from .portraits import portraits_available
-from .replay import rewind
+from .replay import offseason_replay, rewind, rewind_manifest
 from .schema import SCHEMA_VERSION, Snapshot
 from .storage import load_snapshot
 from .validation import snapshot_coverage
@@ -43,6 +43,7 @@ def build_files(
     favorite_team_ids: list[int],
     overrides: dict[str, dict[str, str]],
     data_commit: str | None,
+    replay_date: date | None = None,
     portraits: bool = True,
 ) -> Iterator[tuple[str, Any]]:
     """Yield ``(path, read model)`` for the whole site."""
@@ -62,6 +63,7 @@ def build_files(
         status=SnapshotStatus(result=manifest["result"], **snapshot_coverage(current)),
         regular_season_end=manifest["season_dates"]["regular_end"],
         postseason_end=manifest["season_dates"]["postseason_end"],
+        replay_date=replay_date.isoformat() if replay_date else None,
         favorite_team_ids=favorite_team_ids,
         portraits=portraits,
         clubs=[
@@ -106,23 +108,31 @@ def export_site(
     current = _load(data_dir, season)
     manifest = json.loads((data_dir / "seasons" / str(season) / "manifest.json").read_text())
     if as_of is not None:
-        current = rewind(current, as_of)
-        manifest |= {"result": "complete", "generated_at": f"{as_of.isoformat()}T09:17:00+00:00"}
+        current, manifest = rewind(current, as_of), rewind_manifest(manifest, as_of)
+    sites = {out_dir: (current, manifest)}
+    replay_date = offseason_replay(manifest)
+    if replay_date is not None:
+        sites[out_dir / "replay"] = rewind(current, replay_date), rewind_manifest(manifest, replay_date)
+    history = [_load(data_dir, year) for year in range(season - HISTORY_SEASONS, season)]
+    overrides = load_role_overrides(overrides_path, season).overrides
+    portraits = portraits_available(_busiest_pitchers(current))
     shutil.rmtree(out_dir, ignore_errors=True)
     count = 0
-    for path, model in build_files(
-        current,
-        [_load(data_dir, year) for year in range(season - HISTORY_SEASONS, season)],
-        manifest,
-        favorite_team_ids=config["favorite_team_ids"],
-        overrides=load_role_overrides(overrides_path, season).overrides,
-        data_commit=os.getenv("DASHBOARD_DATA_SHA"),
-        portraits=portraits_available(_busiest_pitchers(current)),
-    ):
-        target = out_dir / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps(asdict(model), separators=(",", ":"), ensure_ascii=False))
-        count += 1
+    for folder, (snapshot, its_manifest) in sites.items():
+        for path, model in build_files(
+            snapshot,
+            history,
+            its_manifest,
+            favorite_team_ids=config["favorite_team_ids"],
+            overrides=overrides,
+            data_commit=os.getenv("DASHBOARD_DATA_SHA"),
+            replay_date=replay_date,
+            portraits=portraits,
+        ):
+            target = folder / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(json.dumps(asdict(model), separators=(",", ":"), ensure_ascii=False))
+            count += 1
     return count
 
 

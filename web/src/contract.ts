@@ -41,6 +41,7 @@ export interface Meta {
   status: SnapshotStatus;
   regular_season_end: string;
   postseason_end: string;
+  replay_date: string | null;
   favorite_team_ids: number[];
   portraits: boolean;
   clubs: Club[];

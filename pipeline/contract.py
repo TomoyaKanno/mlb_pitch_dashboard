@@ -61,6 +61,7 @@ class Meta:
     status: SnapshotStatus
     regular_season_end: str
     postseason_end: str
+    replay_date: str | None  # the morning kept in replay/ while the season is over
     favorite_team_ids: list[int]
     portraits: bool
     clubs: list[Club]

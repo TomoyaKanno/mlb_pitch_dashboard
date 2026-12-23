@@ -163,9 +163,9 @@ function StartBars({starter}: {starter: Starter}) {
 }
 
 function rest(starter: Starter): string {
-  const relief = starter.relief_since_start ? `, with ${plural(starter.relief_pitches_since_start, "relief pitch", "relief pitches")} since` : "";
   if (starter.days_rest == null) return "First start of the season";
-  return `${plural(starter.days_rest, "day")} of rest${relief}`;
+  if (!starter.relief_since_start) return `${plural(starter.days_rest, "day")} of rest`;
+  return `Last started ${shortDate(starter.recent_starts[0]!.date)}, with ${plural(starter.relief_pitches_since_start, "relief pitch", "relief pitches")} since`;
 }
 
 function ProbableStarter({starter, teamId, team}: {starter: Starter | null; teamId: number | undefined; team: string}) {
@@ -184,13 +184,14 @@ function ProbableStarter({starter, teamId, team}: {starter: Starter | null; team
 
 function NextGameSection({report, club}: {report: TeamReport; club: Club}) {
   const {next_game: game} = report;
-  const {postseason_end: seasonEnd} = useMeta();
+  const {postseason_end: seasonEnd, replay_date: replay} = useMeta();
   const clubs = useClubs();
   const now = useNow();
   if (!game) {
     return (
       <Section title="No more games">
         <SeasonOverScene phase={now <= Date.parse(`${seasonEnd}T23:59:59-04:00`) ? "postseason" : "offseason"} />
+        {replay ? <a className={css.link} href={`?replay${teamHref(club.abbreviation)}`}>See this page on the morning of {fullDate(replay)}</a> : null}
       </Section>
     );
   }

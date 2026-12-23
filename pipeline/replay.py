@@ -1,15 +1,32 @@
 """Rewind a finished snapshot to any morning of its season.
 
-Development tool: in-season screens can be built and tested all year. Rosters
-stay as persisted, because MLB serves no historical depth charts.
+The site keeps one late-season morning to look back at while no games are
+played, and in-season screens can be built and tested all year. Rosters stay as
+persisted, because MLB serves no historical depth charts.
 """
 from __future__ import annotations
 
 from datetime import date, timedelta
+from typing import Any
 
 from .schema import NextGameRecord, Snapshot
 
 LOOKAHEAD_DAYS = 14
+
+
+def offseason_replay(manifest: dict[str, Any]) -> date | None:
+    """The morning a week before the regular season ended, once every game is over.
+
+    Close enough to the end that the persisted rosters still fit it.
+    """
+    dates = manifest["season_dates"]
+    if manifest["generated_at"][:10] <= dates["postseason_end"]:
+        return None
+    return date.fromisoformat(dates["regular_end"]) - timedelta(days=7)
+
+
+def rewind_manifest(manifest: dict[str, Any], as_of: date) -> dict[str, Any]:
+    return manifest | {"result": "complete", "generated_at": f"{as_of.isoformat()}T09:17:00+00:00"}
 
 
 def rewind(snapshot: Snapshot, as_of: date) -> Snapshot:

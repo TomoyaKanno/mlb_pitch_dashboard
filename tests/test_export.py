@@ -94,7 +94,8 @@ def test_export_writes_every_page_for_every_club_and_pitcher(tmp_path, monkeypat
     assert count == len(files) == 6 + 30 + 60
     assert not (out / "stale").exists()
     assert {"meta.json", "bullpens.json", "season.json", "trends.json", "pitchers.json", "reviews.json"} < files
-    assert json.loads((out / "meta.json").read_text())["portraits"] is False
+    meta = json.loads((out / "meta.json").read_text())
+    assert (meta["portraits"], meta["replay_date"]) == (False, None)
     assert len(asked) == 1 and len(set(asked[0])) == 2
     team = json.loads((out / "teams/lad.json").read_text())
     assert team["team_id"] == 119
@@ -123,3 +124,22 @@ def test_replay_shows_the_season_as_it_stood_that_morning() -> None:
     assert (upcoming.game_date, upcoming.is_rest_day_today) == ("2026-07-20", True)
     assert upcoming.probable_pitcher_id == 1190
     assert build(morning)["teams/lad.json"].as_of_date == "2026-07-19"
+
+
+def test_the_offseason_site_keeps_one_september_morning(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr("pipeline.export.portraits_available", lambda pair: True)
+    finished = metadata() | {"generated_at": "2026-12-01T09:17:00+00:00"}
+    for season in (2023, 2024, 2025, 2026):
+        write_snapshot(league(season, [f"{season}-09-19", f"{season}-09-20"]), finished, tmp_path / "in")
+    out = tmp_path / "out"
+
+    export_site(tmp_path / "in", out, {"season": 2026, "favorite_team_ids": [119]}, tmp_path / "none.json")
+
+    def read(path: str) -> dict:
+        return json.loads((out / path).read_text())
+
+    assert read("meta.json")["replay_date"] == read("replay/meta.json")["replay_date"] == "2026-09-20"
+    assert read("replay/meta.json")["generated_at"].startswith("2026-09-20")
+    assert read("teams/lad.json")["next_game"] is None
+    assert read("replay/teams/lad.json")["last_game"]["date"] == "2026-09-19"
+    assert read("replay/teams/lad.json")["next_game"]["date"] == "2026-09-20"

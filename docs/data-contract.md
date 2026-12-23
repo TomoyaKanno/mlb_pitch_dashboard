@@ -65,12 +65,15 @@ Keys are `game_pk:pitcher_id`. A malformed entry, or a key that matches no saved
 
 | File | Contents |
 | --- | --- |
-| `meta.json` | Season, generation time, coverage, season dates, clubs and favorites, and whether MLB is serving player photos |
+| `meta.json` | Season, generation time, coverage, season dates, clubs and favorites, whether MLB is serving player photos, and the morning kept in `replay/`, if any |
 | `teams/<abbr>.json` | Last and next game, 14-day bullpen and rotation boards, the bullpen's place among teams still playing, and season staff |
 | `bullpens.json` | Relief pitches and games by day for all 30 clubs, and each one's next game |
 | `season.json`, `trends.json` | Team totals, complete games, and daily counts behind the trend charts |
 | `pitchers.json`, `pitchers/<id>.json` | Everyone's season line; one pitcher's outings and four-season comparison |
 | `reviews.json` | Role decisions and flagged outings |
+| `replay/` | The same files as they stood a week before the regular season ended. Written only between the last game of the postseason and the next Opening Day |
+
+The site opens `replay/` at `?replay`, linked from each team page, so there is an in-season morning to look at all winter. Its games, starters and pitch counts are exactly what was known that morning. Its rosters are the final ones, and the page says so.
 
 After editing `pipeline/contract.py`, regenerate the TypeScript. A test fails if the two differ.
 
@@ -82,7 +85,7 @@ python -m pipeline.contract > web/src/contract.ts
 
 - **As-of date.** Recent views look ahead from the Eastern schedule date of the refresh. When a club has nothing scheduled, they look from its last game.
 - **Windows end the day before the as-of date.** An off day therefore counts as rest: a reliever who threw Sunday shows nothing for Monday when his club was idle. Doubleheaders add up within a date.
-- **Days of rest** are full days off since a starter's last official start, for any club. Relief thrown since then is shown beside the rest, not subtracted from it.
+- **Days of rest** are full days off since a starter's last official start, for any club. For a next starter who has relieved since then, the page gives the date of that start and the relief pitches since instead.
 
 ### Bullpen board
 

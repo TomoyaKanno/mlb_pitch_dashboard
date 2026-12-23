@@ -10,6 +10,7 @@
 .nav [aria-current] { border-color: var(--mark); font-weight: 750; }
 
 .notice { margin-bottom: 14px; padding: 11px 16px; background: var(--notice); font-weight: 600; }
+.replay { margin-bottom: 14px; padding: 11px 16px; background: var(--plate-1); font-weight: 600; }
 .message { padding: 60px var(--gutter); }
 .message h1 { font-size: 46px; }
 .message p { margin-top: 10px; }
