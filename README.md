@@ -64,7 +64,7 @@ npm run dev
 
 The exporter uses only the Python standard library.
 
-**See any day of the season.** Most of the site is about the next game, so it goes quiet in winter. Replay a morning to work on it all year:
+**See any day of the season.** Most of the site is about the next game, so it goes quiet in winter. The site itself then keeps [one September morning](https://tomoyakanno.github.io/mlb_pitch_dashboard/?replay). Replay any other to work on it all year:
 
 ```bash
 python -m pipeline.export --data-dir ../mlb-data --as-of 2026-09-22

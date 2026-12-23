@@ -19,6 +19,10 @@ const PAGES = [
   {hash: "#/pitchers", expect: [row("pitchers", 50)], click: `${row("pitchers")} th a`, then: [row("outings"), "[data-board] [role=group]", "main svg path"]},
   {hash: "#/roles", expect: ["[data-board] dl", "main h3"]},
 ];
+const REPLAY = [
+  {hash: "?replay", expect: ['h2:text("Next game")', row("last-game"), TREND], click: "text=Back to the latest", then: ['h2:text("No more games")']},
+  {hash: "?replay#/bullpens", expect: ["[data-board] table tbody th a"]},
+];
 const SIZES = [
   {name: "phone", viewport: {width: 375, height: 812}, isMobile: true, hasTouch: true, deviceScaleFactor: 2},
   {name: "desktop", viewport: {width: 1280, height: 900}},
@@ -73,7 +77,7 @@ for (const {name, ...device} of SIZES) {
         problems.push(`${where}: ${response.status()} for ${response.url()}`);
       }
     });
-    for (const {hash, expect, click, then = []} of PAGES) {
+    for (const {hash, expect, click, then = []} of meta.replay_date ? [...PAGES, ...REPLAY] : PAGES) {
       where = `${name} ${colorScheme} ${hash || "home"}`;
       try {
         await visit(page, where, `${origin}${hash}`, async () => {
@@ -107,6 +111,16 @@ try {
   await page.waitForSelector(row("ranking"), {timeout: 10_000});
 } catch (error) {
   problems.push(`failed download: ${error.message.split("\n")[0]}`);
+}
+
+// A replay link kept past Opening Day, when the replay is gone, opens the latest page.
+await page.route("**/data/replay/**", (route) => route.fulfill({status: 404}));
+await page.goto(`${origin}?replay#/season`);
+try {
+  await page.waitForURL(`${origin}#/season`, {timeout: 10_000});
+  await page.waitForSelector(row("ranking"), {timeout: 10_000});
+} catch (error) {
+  problems.push(`old replay link: ${error.message.split("\n")[0]}`);
 }
 
 await browser.close();

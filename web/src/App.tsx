@@ -1,8 +1,8 @@
 import {Component, Suspense, type ReactNode} from "react";
 import css from "./App.module.css";
 import type {Meta} from "./contract";
-import {forgetFailures, MetaProvider, useData, useMeta} from "./lib/data";
-import {integer} from "./lib/format";
+import {forgetFailures, MetaProvider, replaying, useData, useMeta} from "./lib/data";
+import {fullDate, integer} from "./lib/format";
 import {useNow} from "./lib/now";
 import {useRoute, type Route} from "./lib/route";
 import {overdueDays} from "./lib/workload";
@@ -73,6 +73,11 @@ function StatusNotices() {
   const {stale_games: stale, missing_games: missing, scheduled_games: scheduled} = meta.status;
   return (
     <>
+      {replaying ? (
+        <p className={css.replay}>
+          This is the morning of {fullDate(meta.replay_date!)}, with end-of-season rosters. <a href={`./${window.location.hash}`}>Back to the latest</a>
+        </p>
+      ) : null}
       {days > 0 ? (
         <p className={css.notice} role="status">
           The last update was {days === 1 ? "a day" : `${days} days`} ago, so the latest games may be missing.
