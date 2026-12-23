@@ -20,7 +20,9 @@ export interface Line {
 export interface Club {
   team_id: number;
   name: string;
+  nickname: string;
   abbreviation: string;
+  division: string;
 }
 
 export interface SnapshotStatus {
@@ -40,6 +42,7 @@ export interface Meta {
   regular_season_end: string;
   postseason_end: string;
   favorite_team_ids: number[];
+  portraits: boolean;
   clubs: Club[];
 }
 
@@ -112,8 +115,21 @@ export interface BullpenArm {
 
 export interface BullpenBoard {
   dates: string[];
+  games: number[];
   glance: Glance;
   arms: BullpenArm[];
+}
+
+export interface LeagueRank {
+  pitches: number;
+  teams: number;
+  more: number;
+  fewer: number;
+}
+
+export interface RotationArm extends Starter {
+  pitches: number[];
+  start_days: number[];
 }
 
 export interface PitcherTotals extends Line {
@@ -133,7 +149,8 @@ export interface TeamReport {
   last_game: LastGame;
   next_game: NextGame | null;
   bullpen: BullpenBoard;
-  rotation: Starter[];
+  bullpen_rank: LeagueRank | null;
+  rotation: RotationArm[];
   staff: PitcherTotals[];
 }
 
@@ -141,6 +158,7 @@ export interface BullpenLoad {
   team_id: number;
   as_of_date: string;
   dates: string[];
+  games: number[];
   pitches: number[];
   glance: Glance;
   active_arms: number;

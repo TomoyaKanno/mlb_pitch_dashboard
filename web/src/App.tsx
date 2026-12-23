@@ -1,4 +1,5 @@
 import {Component, Suspense, type ReactNode} from "react";
+import css from "./App.module.css";
 import type {Meta} from "./contract";
 import {forgetFailures, MetaProvider, useData, useMeta} from "./lib/data";
 import {integer} from "./lib/format";
@@ -12,27 +13,21 @@ import {RolesPage} from "./pages/Roles";
 import {SeasonPage} from "./pages/Season";
 import {TeamPage} from "./pages/Team";
 
-const NAV: {href: string; label: string; pages: Route["page"][]; icon: string}[] = [
-  {href: "#/team", label: "Team", pages: ["team"], icon: "M12 4l8 8-8 8-8-8zM12 9v6M9 12h6"},
-  {href: "#/bullpens", label: "Bullpens", pages: ["bullpens"], icon: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"},
-  {href: "#/season", label: "Season", pages: ["season"], icon: "M4 20V12M10 20V5M16 20v-9M21 20H3"},
-  {href: "#/pitchers", label: "Pitchers", pages: ["pitchers", "pitcher"], icon: "M12 3a9 9 0 100 18 9 9 0 000-18zM7 5q4 7 0 14M17 5q-4 7 0 14"},
-  {href: "#/roles", label: "Roles", pages: ["roles"], icon: "M4 8h14l-4-4M20 16H6l4 4"},
+const NAV: {href: string; label: string; pages: Route["page"][]}[] = [
+  {href: "#/team", label: "Team", pages: ["team"]},
+  {href: "#/bullpens", label: "Bullpens", pages: ["bullpens"]},
+  {href: "#/season", label: "Season", pages: ["season"]},
+  {href: "#/pitchers", label: "Pitchers", pages: ["pitchers", "pitcher"]},
+  {href: "#/roles", label: "Roles", pages: ["roles"]},
 ];
 
-function TopBar({page}: {page: Route["page"]}) {
+function Header({page}: {page: Route["page"]}) {
   return (
-    <header className="top-bar">
-      <a className="brand" href="#/team">
-        <img src="icon.svg" alt="" width={28} height={28} />
-        MLB Pitch Workload
-      </a>
-      <nav aria-label="Pages">
+    <header className={css.header}>
+      <a className={css.brand} href="#/team"><img src="icon.svg" alt="" width={30} height={30} />MLB Pitch Workload</a>
+      <nav className={css.nav} aria-label="Pages">
         {NAV.map((item) => (
-          <a key={item.href} href={item.href} aria-current={item.pages.includes(page) ? "page" : undefined}>
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d={item.icon} /></svg>
-            {item.label}
-          </a>
+          <a key={item.href} href={item.href} aria-current={item.pages.includes(page) ? "page" : undefined}>{item.label}</a>
         ))}
       </nav>
     </header>
@@ -63,7 +58,7 @@ class LoadBoundary extends Component<{children: ReactNode}, {error: Error | null
   override render() {
     if (!this.state.error) return this.props.children;
     return (
-      <div className="empty" role="alert">
+      <div className={css.message} role="alert">
         <h1>This page didn't load</h1>
         <p>{this.state.error.message}</p>
         <button type="button" onClick={this.retry}>Try again</button>
@@ -79,12 +74,12 @@ function StatusNotices() {
   return (
     <>
       {days > 0 ? (
-        <p className="notice" role="status">
+        <p className={css.notice} role="status">
           The last update was {days === 1 ? "a day" : `${days} days`} ago, so the latest games may be missing.
         </p>
       ) : null}
       {stale + missing > 0 ? (
-        <p className="notice" role="status">
+        <p className={css.notice} role="status">
           The last update couldn't refresh {integer.format(stale + missing)} of {integer.format(scheduled)} games
           {missing ? `, and ${integer.format(missing)} of those have no data yet` : ""}. The next update retries them.
         </p>
@@ -98,10 +93,10 @@ function Footer() {
   const updated = new Intl.DateTimeFormat("en-US", {dateStyle: "medium", timeStyle: "short"})
     .format(new Date(meta.generated_at));
   return (
-    <footer className="footer">
+    <footer className={css.footer}>
       <p>
-        {meta.season} season · {integer.format(meta.status.current_games)} games · Updated {updated}
-        {meta.data_commit ? <> · Data <code>{meta.data_commit.slice(0, 8)}</code></> : null}
+        Updated {updated} with {integer.format(meta.status.current_games)} games from the {meta.season} season.
+        {meta.data_commit ? ` Data version ${meta.data_commit.slice(0, 8)}.` : ""}
       </p>
       <p>Counts come from MLB's public box scores. They describe work done, not fatigue or availability.</p>
     </footer>
@@ -113,14 +108,15 @@ function Shell() {
   const {route, pending} = useRoute();
   return (
     <MetaProvider value={meta}>
-      <TopBar page={route.page} />
-      <main className={pending ? "is-pending" : undefined} aria-busy={pending}>
+      <Header page={route.page} />
+      <main className={`${css.main} ${pending ? css.pending : ""}`} aria-busy={pending}>
         <StatusNotices />
-        <LoadBoundary key={JSON.stringify(route)}>
-          <Suspense fallback={<p className="empty">Loading…</p>}>
+        {/* Outside the keyed boundary, so the current page stays up while the next one loads. */}
+        <Suspense fallback={<p className={css.message}>Loading…</p>}>
+          <LoadBoundary key={JSON.stringify(route)}>
             <Page route={route} />
-          </Suspense>
-        </LoadBoundary>
+          </LoadBoundary>
+        </Suspense>
         <Footer />
       </main>
     </MetaProvider>
@@ -130,7 +126,7 @@ function Shell() {
 export function App() {
   return (
     <LoadBoundary>
-      <Suspense fallback={<p className="empty">Loading…</p>}>
+      <Suspense fallback={<p className={css.message}>Loading…</p>}>
         <Shell />
       </Suspense>
     </LoadBoundary>

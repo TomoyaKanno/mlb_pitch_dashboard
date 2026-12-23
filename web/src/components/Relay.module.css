@@ -1,0 +1,13 @@
+/* One game's pitches, laid end to end in the order people threw them. */
+.relay { display: flex; gap: 3px; }
+.relay li { flex: 1 1 0; min-width: 24px; overflow: hidden; }
+.relay b { display: grid; place-items: center; height: 46px; background: var(--mark); color: #fff; font: 750 24px/1 var(--figures); }
+.relay span { display: block; overflow: hidden; margin-top: 4px; font: 600 17px/1.2 var(--figures); text-overflow: ellipsis; white-space: nowrap; }
+.relay .first b { background: var(--board); color: var(--chalk); }
+.quiet b { background: none !important; box-shadow: inset 0 0 0 2px var(--rule); color: var(--ink-2) !important; }
+.quiet .subject b { background: var(--board) !important; box-shadow: none; color: var(--chalk) !important; }
+.quiet b { height: 34px; font-size: 20px; }
+@media (prefers-color-scheme: dark) {
+  .relay b { background: var(--plate-2); }
+  .relay .first b, .quiet .subject b { background: var(--chalk) !important; color: var(--board) !important; }
+}

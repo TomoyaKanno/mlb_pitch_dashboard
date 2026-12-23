@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pipeline.schema import GameRecord
-from pipeline.views.bullpen import bullpen_board, bullpens_report
+from pipeline.views.bullpen import bullpen_board, bullpen_ranks, bullpens_report
 from pipeline.views.facts import SeasonFacts
 from pipeline.views.pitchers import SeasonCurves, pitcher_report, pitchers_report
 from pipeline.views.reviews import reviews_report
@@ -119,6 +119,26 @@ def test_glance_names_active_relievers_by_recent_use() -> None:
     assert (load.pitches[-2:], load.active_arms, load.glance) == ([12, 54], 3, board.glance)
 
 
+def test_board_counts_games_so_off_days_and_doubleheaders_show() -> None:
+    day, night = game(2, "2026-07-20", game_datetime="2026-07-20T17:10:00Z"), game(3, "2026-07-20")
+    facts = facts_for([(game(1, "2026-07-18"), AWAY, 5, 20), (day, AWAY, 5, 20), (night, AWAY, 6, 20)])
+    assert bullpen_board(facts, AWAY).games[-3:] == [1, 0, 2]
+
+
+def test_bullpens_with_a_game_ahead_are_ranked_from_most_worked() -> None:
+    played = game(1, "2026-07-20")
+    facts = facts_for(
+        [(played, AWAY, 1, 30), (played, HOME, 2, 45)],
+        next_games=[next_game(team, "2026-07-21", schedule_date="2026-07-21") for team in (AWAY, HOME)],
+    )
+    boards = {team: bullpen_board(facts, team) for team in (AWAY, HOME)}
+    ranks = bullpen_ranks(bullpens_report(facts, boards))
+    assert [(row.pitches, row.teams, row.more, row.fewer) for row in (ranks[AWAY], ranks[HOME])] == [(30, 2, 1, 0), (45, 2, 0, 1)]
+
+    finished = facts_for([(played, AWAY, 1, 30)])
+    assert bullpen_ranks(bullpens_report(finished, {AWAY: bullpen_board(finished, AWAY)})) == {}
+
+
 # --- team report -------------------------------------------------------------
 
 
@@ -176,6 +196,29 @@ def test_next_game_carries_both_probable_starters() -> None:
     assert (upcoming.probable.name, upcoming.probable.days_rest) == ("Ours", 5)
     assert upcoming.opponent_probable.name == "Theirs"
     assert upcoming.is_rest_day
+
+
+def test_rotation_shows_every_day_worked_even_for_an_earlier_club() -> None:
+    """A starter traded this week still did that work, and relief days carry no peg."""
+    facts = facts_for(
+        [
+            (game(1, "2026-07-08"), HOME, 1, 91, START),
+            (game(2, "2026-07-14"), AWAY, 1, 100, START),
+            (game(3, "2026-07-18"), AWAY, 1, 12),
+            (game(3, "2026-07-18"), AWAY, 2, 80, START),
+        ],
+        next_games=[next_game(AWAY, "2026-07-20", schedule_date="2026-07-20")],
+        rosters=[roster(AWAY, 2, "SP", 0), roster(AWAY, 1, "SP", 1), roster(AWAY, 3, "SP", 2), roster(AWAY, 4, "RP", 0)],
+    )
+    board = bullpen_board(facts, AWAY)
+    second, first, waiting = team_report(facts, AWAY, board).rotation
+
+    assert [arm.pitcher_id for arm in (second, first, waiting)] == [2, 1, 3]
+    assert {board.dates[day]: count for day, count in enumerate(first.pitches) if count} == {
+        "2026-07-08": 91, "2026-07-14": 100, "2026-07-18": 12,
+    }
+    assert [board.dates[day] for day in first.start_days] == ["2026-07-08", "2026-07-14"]
+    assert (first.days_rest, waiting.days_rest, sum(waiting.pitches)) == (5, None, 0)
 
 
 # --- season ------------------------------------------------------------------

@@ -1,0 +1,28 @@
+.score { display: grid; grid-template-columns: auto auto auto; justify-content: start; align-items: center; gap: 5px 14px; margin-bottom: 20px; font-size: 21px; }
+.score a { font-weight: 600; text-decoration-color: transparent; }
+.score a:hover { text-decoration-color: currentColor; }
+.score b { min-width: 60px; margin-left: 10px; padding: 4px 8px 2px; background: var(--board); color: var(--chalk); font: 750 44px/1 var(--figures); text-align: center; }
+.score .lost { color: var(--chalk-2); }
+
+.starters { display: grid; gap: 30px; }
+.starter { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "photo who starts" "photo rest starts"; align-items: start; column-gap: 14px; }
+.starter > img { grid-area: photo; }
+.who { grid-area: who; align-self: end; }
+.who strong { display: block; font: 750 27px/1.05 var(--display); text-wrap: balance; }
+.who p, .rest { color: var(--ink-2); }
+.rest { grid-area: rest; padding-top: 2px; text-wrap: balance; }
+.starts { grid-area: starts; align-self: end; }
+
+/* The last five starts, oldest first. */
+.starts { display: flex; gap: 6px; flex: none; }
+.starts li { display: grid; justify-items: center; align-content: end; gap: 3px; width: 32px; height: 92px; }
+.starts b { font: 700 19px/1 var(--figures); }
+.starts i { width: 100%; background: var(--mark); }
+.starts li:last-child i { background: var(--ink); }
+.starts small { color: var(--ink-2); font: 550 14px/1 var(--figures); white-space: nowrap; }
+.link { display: inline-block; margin-top: 22px; font-weight: 650; }
+.trend { margin-bottom: 18px; }
+.status { margin-left: 8px; padding: 2px 8px 1px; background: var(--ink); color: var(--page); font: 650 16px/1.2 var(--figures); }
+@media (max-width: 560px) {
+  .starter { grid-template-areas: "photo who who" "rest rest starts"; row-gap: 6px; }
+}

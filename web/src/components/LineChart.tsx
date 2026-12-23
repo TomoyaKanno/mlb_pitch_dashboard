@@ -1,5 +1,7 @@
-import {useEffect, useRef, useState, type PointerEvent, type ReactNode} from "react";
+import {useState, type PointerEvent, type ReactNode} from "react";
+import {useWidth} from "../lib/size";
 import {rangeTicks, type BandPoint, type Point} from "../lib/workload";
+import css from "./LineChart.module.css";
 
 export interface Line {
   name: string;
@@ -27,14 +29,8 @@ export function LineChart({
   height?: number;
   fromZero?: boolean;
 }) {
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
+  const [wrapRef, width] = useWidth<HTMLDivElement>();
   const [hoverX, setHoverX] = useState<number | null>(null);
-  useEffect(() => {
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.round(entry!.contentRect.width)));
-    observer.observe(wrapRef.current!);
-    return () => observer.disconnect();
-  }, []);
 
   const points = lines.flatMap((line) => line.points);
   const xs = points.map((point) => point.x);
@@ -64,7 +60,7 @@ export function LineChart({
   });
 
   return (
-    <div className="chart" ref={wrapRef} style={{height}}>
+    <div className={css.chart} ref={wrapRef} style={{height}}>
       {width > 0 && points.length > 0 ? (
         <svg
           width={width} height={height} role="img" aria-label={label}
@@ -72,7 +68,7 @@ export function LineChart({
         >
           {yTicks.map((tick) => (
             <g key={tick}>
-              <line className="grid" x1={MARGIN.left} x2={width - MARGIN.right} y1={py(tick)} y2={py(tick)} />
+              <line className={css.grid} x1={MARGIN.left} x2={width - MARGIN.right} y1={py(tick)} y2={py(tick)} />
               <text x={MARGIN.left - 8} y={py(tick)} textAnchor="end" dominantBaseline="middle">{formatY(tick)}</text>
             </g>
           ))}
@@ -81,19 +77,19 @@ export function LineChart({
           ))}
           {band ? (
             <path
-              className="band"
+              className={css.band}
               d={`${path(band.map((point) => ({x: point.x, y: point.high})))}${
                 path(band.toReversed().map((point) => ({x: point.x, y: point.low}))).replace("M", "L")}Z`}
             />
           ) : null}
           {lines.toReversed().map((line) => (
-            <path key={line.name} className={`line ${line.style}`} d={path(line.points)} />
+            <path key={line.name} className={`${css.line} ${css[line.style]}`} d={path(line.points)} />
           ))}
           {hoverX == null ? null : (
             <>
-              <line className="guide" x1={px(hoverX)} x2={px(hoverX)} y1={MARGIN.top} y2={MARGIN.top + plot.height} />
+              <line className={css.guide} x1={px(hoverX)} x2={px(hoverX)} y1={MARGIN.top} y2={MARGIN.top + plot.height} />
               {values.map((value) => (
-                <circle key={value.name} className={`dot ${value.style}`} cx={px(hoverX)} cy={py(value.y)} r={4} />
+                <circle key={value.name} className={`${css.dot} ${css[value.style]}`} cx={px(hoverX)} cy={py(value.y)} r={4} />
               ))}
             </>
           )}
@@ -101,7 +97,7 @@ export function LineChart({
       ) : null}
       {hoverX == null ? null : (
         <div
-          className="chart-tooltip" role="status"
+          className={css.tooltip} role="status"
           style={px(hoverX) < width / 2 ? {left: px(hoverX) + 10} : {right: width - px(hoverX) + 10}}
         >
           {tooltip(hoverX, values)}
@@ -126,4 +122,13 @@ export function monthTicks(firstDay: number, lastDay: number): {x: number; label
     if (end - start >= 9) ticks.push({x: (start + end) / 2, label});
   }
   return ticks;
+}
+
+export function ChartKeys({items}: {items: readonly {label: string; style: "main" | "reference" | "band"}[]}) {
+  const mark = {main: "", reference: css.keyReference, band: css.keyBand};
+  return (
+    <p className={css.keys}>
+      {items.map((item) => <span key={item.label} className={`${css.key} ${mark[item.style]}`}>{item.label}</span>)}
+    </p>
+  );
 }

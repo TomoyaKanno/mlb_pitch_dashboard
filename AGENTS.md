@@ -55,9 +55,11 @@ Nightly refresh is dispatched by an approved systemd timer on the operator's ser
 
 ## Interface
 
-- Design for a phone in the morning first, then widen for desktop. The 14-day bullpen board is the only table allowed to scroll sideways.
-- Say what was counted, in plain words. Never imply fatigue, readiness or availability.
-- Colors are tokens at the top of `web/src/styles.css`, defined for light and dark. Purple means workload; do not reuse it for status.
+- Design for a phone in the morning first, then widen for desktop. No table scrolls sideways: a phone drops columns instead.
+- Every page has one `Board`: its title, a sentence or two that answers the page's question, and the plates behind it. Everything else sits on the page below, without cards or boxes.
+- Say what was counted, in plain words. Never imply fatigue, readiness or availability. `lib/briefing.ts` writes the bullpen sentences and is tested.
+- Colors and typefaces are tokens in `web/src/styles/global.css`, for a light and a dark theme. Plates run from dark to bright purple with more work, and `--lamp` yellow is only for the heaviest. Their steps are set in `components/PlateGrid.tsx`.
+- Styles are CSS Modules beside the component they belong to. `global.css` holds only tokens and element defaults.
 - `lib/workload.ts` holds the calculations done in the browser. Keep them pure and tested, and do everything else in `pipeline/views/`.
 
 ## Change discipline
@@ -97,7 +99,7 @@ python -m pipeline.export --data-dir <checkout of the data branch>
 cd web && npm run build && SMOKE_SCREENSHOTS=/tmp/shots npm run smoke
 ```
 
-`npm run smoke` opens every page at phone size (light and dark) and desktop size. It fails on script errors, missing content, tables that do not fit, and pages wider than the screen. It cannot judge whether a page reads well, so look at the screenshots too.
+`npm run smoke` opens every page at phone size (light and dark) and desktop size. It fails on script errors, missing content, tables that do not fit, pages wider than the screen, and accessibility problems such as low contrast. It cannot judge whether a page reads well, so look at the screenshots too.
 
 The current season may be over. Export with `--as-of` to see in-season screens, and check the moments your change affects: opening week, an off day, the All-Star break, or October.
 

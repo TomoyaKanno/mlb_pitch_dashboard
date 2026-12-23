@@ -1,15 +1,42 @@
 import {useState} from "react";
 import type {Outing, PitcherReport, PitcherSeason} from "../contract";
-import {LineChart} from "../components/LineChart";
-import {Card, Logo, PageHeader, Portrait, Tiles} from "../components/ui";
-import {useClubs, useData, useMeta} from "../lib/data";
+import {Board, Plates} from "../components/Board";
+import {ChartKeys, LineChart} from "../components/LineChart";
+import {SeasonCalendar} from "../components/SeasonCalendar";
+import {Empty, MoreButton, Portrait, Section, table} from "../components/ui";
+import {useClubs, useData, useMeta, useSeasonFinished} from "../lib/data";
 import {
-  boxScoreUrl, era, innings, integer, pitchesPerInning, plural, roundName, shortDate, strikeRate,
+  boxScoreUrl, era, fullDate, innings, integer, inWords, pitchesPerInning, plural, roundName, shortDate, splitName, strikeRate,
 } from "../lib/format";
 import {teamHref} from "../lib/route";
-import {dayNumber, pitchesByDay, seasonBand, seasonCurve} from "../lib/workload";
+import {dayNumber, dayToDate, mean, pitchesByDay, seasonBand, seasonCurve} from "../lib/workload";
+import css from "./Pitcher.module.css";
 
 const COLLAPSED = 12;
+const RECENT = 5;
+const regularSeason = (outing: Outing) => outing.game_type === "R";
+/** Full days off between two outings. */
+const daysOff = (later: Outing, earlier: Outing) => Math.max(0, dayNumber(later.date) - dayNumber(earlier.date) - 1);
+
+/** What he did last and what his recent work looks like. Outings run newest first. */
+function Summary({report}: {report: PitcherReport}) {
+  const clubs = useClubs();
+  const [latest] = report.outings;
+  // The club he pitched for that day, which a trade may have changed since.
+  const club = clubs(latest?.team_id ?? report.team_id)!;
+  const team = <a href={teamHref(club.abbreviation)}>{club.nickname}</a>;
+  if (!latest) return <>He is with the {team} and hasn't pitched in the majors this season.</>;
+  const same = report.outings.filter((outing) => outing.started === latest.started).slice(0, RECENT);
+  return (
+    <>
+      He last pitched {fullDate(latest.date)}, throwing {plural(latest.pitches, "pitch", "pitches")} for the {team} against
+      the {clubs(latest.opponent_id)?.nickname}.
+      {same.length > 1 ? (
+        ` His last ${inWords(same.length)} ${latest.started ? "starts" : "relief outings"} have averaged ${Math.round(mean(same.map((outing) => outing.pitches)))} pitches.`
+      ) : ""}
+    </>
+  );
+}
 
 function History({seasons}: {seasons: readonly PitcherSeason[]}) {
   const current = seasons.at(-1)!;
@@ -17,116 +44,118 @@ function History({seasons}: {seasons: readonly PitcherSeason[]}) {
   const worked = prior.filter((season) => season.total > 0);
   const lastDay = Math.max(...seasons.map((season) => season.season_days));
   const previous = prior.at(-1)!;
-  const meta = useMeta();
-  const finished = meta.generated_at.slice(0, 10) > meta.regular_season_end;
+  const finished = useSeasonFinished();
+  const now = pitchesByDay(current, current.season_days);
+  const then = finished ? previous.total : pitchesByDay(previous, current.season_days);
+  const change = then ? Math.round((now / then - 1) * 100) : 0;
   return (
-    <Card
-      title="Season by season"
-      note={worked.length
-        ? "Cumulative regular-season pitches by day of the season."
-        : `No MLB pitches from ${prior[0]!.season} to ${previous.season}, so there is nothing to compare with yet.`}
-    >
-      <LineChart
-        label={`Cumulative pitches in ${current.season} compared with earlier seasons`}
-        fromZero
-        lines={[
-          {name: String(current.season), points: seasonCurve(current), style: "main"},
-          ...(previous.total ? [{name: String(previous.season), points: seasonCurve(previous), style: "reference" as const}] : []),
-        ]}
-        band={worked.length > 1 ? seasonBand(worked, lastDay) : undefined}
-        xTicks={[{x: lastDay * 0.06, label: "Opening day"}, {x: lastDay / 2, label: "Midseason"}, {x: lastDay * 0.95, label: "Final day"}]}
-        formatY={(value) => integer.format(value)}
-        tooltip={(x, values) => (
-          <>
-            <strong>Day {Math.round(x) + 1}</strong>
-            {values.map((value) => <span key={value.name}>{value.name}: {integer.format(value.y)}</span>)}
-          </>
-        )}
-      />
-      <p className="keys">
-        <span className="key main">{current.season}</span>
-        {previous.total ? <span className="key reference">{previous.season}</span> : null}
-        {worked.length > 1 ? <span className="key band">{worked[0]!.season}–{worked.at(-1)!.season} range</span> : null}
+    <Section title="Season by season">
+      <p className={css.lead}>
+        {!worked.length
+          ? `He threw no major-league pitches from ${prior[0]!.season} to ${previous.season}, so there is nothing to compare with yet.`
+          : then
+            ? `He ${finished ? "threw" : "has thrown"} ${integer.format(now)} pitches, ${change ? `${Math.abs(change)}% ${change > 0 ? "more" : "fewer"} than` : "the same as"} ${finished ? `in ${previous.season}` : `by this point of ${previous.season}`}.`
+            : `He threw no major-league pitches ${finished || !previous.total ? `in ${previous.season}` : `by this point of ${previous.season}`}.`}
       </p>
-      <table className="data">
-        <thead>
-          <tr>
-            <th scope="col">Season</th>
-            {finished ? null : <th scope="col">By this day</th>}
-            <th scope="col">Full season</th>
-          </tr>
-        </thead>
-        <tbody>
-          {seasons.toReversed().map((season) => (
-            <tr key={season.season}>
-              <th scope="row">{season.season}</th>
-              {finished ? null : <td className="key-value">{integer.format(pitchesByDay(season, current.season_days))}</td>}
-              <td className={finished ? "key-value" : undefined}>
-                {finished || season !== current ? integer.format(season.total) : "—"}
-              </td>
+      <div className={css.history}>
+        <div>
+          <LineChart
+            label={`Cumulative pitches in ${current.season} compared with earlier seasons`}
+            fromZero
+            lines={[
+              {name: String(current.season), points: seasonCurve(current), style: "main"},
+              ...(previous.total ? [{name: String(previous.season), points: seasonCurve(previous), style: "reference" as const}] : []),
+            ]}
+            band={worked.length > 1 ? seasonBand(worked, lastDay) : undefined}
+            xTicks={[{x: lastDay * 0.07, label: "Opening day"}, {x: lastDay / 2, label: "Midseason"}, {x: lastDay * 0.95, label: "Final day"}]}
+            formatY={(value) => integer.format(value)}
+            tooltip={(x, values) => (
+              <>
+                <strong>Day {Math.round(x) + 1}</strong>
+                {values.map((value) => <span key={value.name}>{value.name}: {integer.format(value.y)}</span>)}
+              </>
+            )}
+          />
+          <ChartKeys items={[
+            {label: String(current.season), style: "main"},
+            ...(previous.total ? [{label: String(previous.season), style: "reference" as const}] : []),
+            ...(worked.length > 1 ? [{label: `${worked[0]!.season}–${worked.at(-1)!.season} range`, style: "band" as const}] : []),
+          ]} />
+        </div>
+        <table className={table.base}>
+          <thead>
+            <tr>
+              <th scope="col">Season</th>
+              {finished ? null : <th scope="col" className={table.strong}>By this day</th>}
+              <th scope="col" className={finished ? table.strong : undefined}>Full season</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </Card>
+          </thead>
+          <tbody>
+            {seasons.toReversed().map((season) => (
+              <tr key={season.season}>
+                <th scope="row">{season.season}</th>
+                {finished ? null : <td className={table.strong}>{integer.format(pitchesByDay(season, current.season_days))}</td>}
+                <td className={finished ? table.strong : undefined}>
+                  {finished || season !== current ? integer.format(season.total) : "–"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Section>
   );
-}
-
-/** Full days off before an outing, from the outing that preceded it. */
-function restBefore(outings: readonly Outing[], index: number): string {
-  const previous = outings[index + 1];
-  if (!previous) return "—";
-  return String(Math.max(0, dayNumber(outings[index]!.date) - dayNumber(previous.date) - 1));
 }
 
 function OutingLog({outings}: {outings: readonly Outing[]}) {
   const [expanded, setExpanded] = useState(false);
   const club = useClubs();
+  const mixed = outings.some((outing) => outing.started) && outings.some((outing) => !outing.started);
   if (!outings.length) {
-    return <Card title="Outings"><p className="empty">He hasn't pitched in the majors this season.</p></Card>;
+    return <Section title="Outings"><Empty>He hasn't pitched in the majors this season.</Empty></Section>;
   }
   return (
-    <Card title="Outings" note="Newest first. Days off counts full days since the previous outing.">
-      <table className="data outings">
+    <Section title="Outings" note="Newest first. Days off counts the full days since the outing before.">
+      <table className={table.base} data-table="outings">
         <thead>
           <tr>
-            <th scope="col">Game</th><th scope="col">Pitches</th><th scope="col">Days off</th><th scope="col">IP</th>
-            <th scope="col" className="medium">Strikes</th><th scope="col" className="medium">H</th>
-            <th scope="col">R</th><th scope="col">BB</th><th scope="col">K</th><th scope="col" className="medium">HR</th>
+            <th scope="col">Game</th><th scope="col" className={table.strong}>Pitches</th><th scope="col">Days off</th><th scope="col">IP</th>
+            <th scope="col" className={table.medium}>Strikes</th><th scope="col" className={table.medium}>H</th>
+            <th scope="col">R</th><th scope="col">BB</th><th scope="col">K</th><th scope="col" className={table.medium}>HR</th>
           </tr>
         </thead>
         <tbody>
           {outings.slice(0, expanded ? undefined : COLLAPSED).map((outing, index) => (
-            <tr key={outing.game_pk} className={outing.game_type === "R" ? undefined : "postseason"}>
+            <tr key={outing.game_pk} className={regularSeason(outing) ? undefined : css.postseason}>
               <th scope="row">
                 <a href={boxScoreUrl(outing.game_pk)} target="_blank" rel="noreferrer" title={roundName(outing.game_type) ?? undefined}>
                   {shortDate(outing.date)} {outing.is_home ? "vs" : "at"} {club(outing.opponent_id)?.abbreviation}
                 </a>
-                {outing.started ? <span className="badge">Start</span> : null}
                 {outing.started !== (outing.adjusted_role === "SP")
-                  ? <span className="badge" title="Role after adjustment">{outing.started ? "Opener" : "Bulk"}</span> : null}
+                  ? <span className={css.role} title="Counted by the job he did">{outing.started ? "Opener" : "Bulk"}</span>
+                  : mixed && outing.started ? <span className={css.role}>Start</span> : null}
               </th>
-              <td className="key-value">{outing.pitches}</td><td>{restBefore(outings, index)}</td><td>{innings(outing.outs)}</td>
-              <td className="medium">{strikeRate(outing)}</td><td className="medium">{outing.hits}</td>
-              <td>{outing.runs}</td><td>{outing.walks}</td><td>{outing.strikeouts}</td><td className="medium">{outing.home_runs}</td>
+              <td className={table.strong}>{outing.pitches}</td>
+              <td>{outings[index + 1] ? daysOff(outing, outings[index + 1]!) : "–"}</td><td>{innings(outing.outs)}</td>
+              <td className={table.medium}>{strikeRate(outing)}</td><td className={table.medium}>{outing.hits}</td>
+              <td>{outing.runs}</td><td>{outing.walks}</td><td>{outing.strikeouts}</td><td className={table.medium}>{outing.home_runs}</td>
             </tr>
           ))}
         </tbody>
       </table>
       {outings.length > COLLAPSED ? (
-        <button type="button" className="more" onClick={() => setExpanded(!expanded)}>
-          {expanded ? "Show fewer" : `Show all ${outings.length} outings`}
-        </button>
+        <MoreButton onClick={() => setExpanded(!expanded)}>{expanded ? "Show fewer" : `Show all ${outings.length} outings`}</MoreButton>
       ) : null}
-    </Card>
+    </Section>
   );
 }
 
 export function PitcherPage({pitcherId}: {pitcherId: number}) {
   const report = useData<PitcherReport>(`pitchers/${pitcherId}.json`);
-  const club = useClubs()(report.team_id)!;
-  const regular = report.outings.filter((outing) => outing.game_type === "R");
-  const postseason = report.outings.filter((outing) => outing.game_type !== "R");
+  const {portraits, generated_at: generated, postseason_end: seasonEnd} = useMeta();
+  const {outings, seasons} = report;
+  const regular = outings.filter(regularSeason);
+  const postseason = outings.filter((outing) => !regularSeason(outing));
   const total = (rows: readonly Outing[], key: "pitches" | "strikes" | "outs" | "earned_runs" | "strikeouts" | "walks") => (
     rows.reduce((sum, row) => sum + row[key], 0)
   );
@@ -134,29 +163,36 @@ export function PitcherPage({pitcherId}: {pitcherId: number}) {
     pitches: total(regular, "pitches"), strikes: total(regular, "strikes"),
     outs: total(regular, "outs"), earned_runs: total(regular, "earned_runs"),
   };
+  const {first, last} = splitName(report.name);
+  // Opening day is where the season's day count starts.
+  const opener = regular.at(-1);
+  const opening = opener ? dayToDate(dayNumber(opener.date) - seasons.at(-1)!.days[0]!) : outings.at(-1)?.date;
+  const starts = regular.filter((outing) => outing.started).length;
+  const lastDay = postseason[0]?.date ?? dayToDate(dayNumber(opening ?? generated.slice(0, 10)) + seasons.at(-1)!.season_days);
   return (
     <>
-      <PageHeader title={report.name} aside={<Portrait pitcherId={pitcherId} width={64} />}>
-        <p className="note">
-          <Logo teamId={report.team_id} size={20} /> <a href={teamHref(club.abbreviation)}>{club.name}</a>
-          {" · "}{plural(regular.length, "game")}, {plural(regular.filter((outing) => outing.started).length, "start")}
-        </p>
-      </PageHeader>
-      <Tiles
-        items={[
-          {label: "Pitches", value: integer.format(line.pitches)},
-          {label: "Innings", value: innings(line.outs)},
-          {label: "Pitches per inning", value: pitchesPerInning(line)},
-          {label: "Strikes", value: strikeRate(line)},
-          {label: "Strikeouts, walks", value: `${total(regular, "strikeouts")}, ${total(regular, "walks")}`},
-          {label: "ERA", value: era(line)},
-          ...(postseason.length ? [{label: "Postseason pitches", value: integer.format(total(postseason, "pitches"))}] : []),
-        ]}
-      />
-      <div className="columns">
-        <History seasons={report.seasons} />
-        <OutingLog outings={report.outings} />
-      </div>
+      <Board
+        title={last} kicker={first} say={<Summary report={report} />}
+        aside={portraits ? <Portrait pitcherId={pitcherId} width={84} /> : null} asideWidth={portraits ? 100 : 0}
+      >
+        {opening ? <SeasonCalendar outings={outings} first={opening} last={lastDay < seasonEnd ? lastDay : seasonEnd} /> : null}
+        {regular.length ? (
+          <Plates spread items={[
+            {label: "Pitches", value: integer.format(line.pitches)},
+            {label: "Games", value: regular.length},
+            {label: "Starts", value: starts},
+            {label: "Innings", value: innings(line.outs)},
+            {label: "Per inning", value: pitchesPerInning(line)},
+            {label: "Strikes", value: strikeRate(line)},
+            {label: "Strikeouts", value: total(regular, "strikeouts")},
+            {label: "Walks", value: total(regular, "walks")},
+            {label: "ERA", value: era(line)},
+            ...(postseason.length ? [{label: "Postseason", value: integer.format(total(postseason, "pitches"))}] : []),
+          ]} />
+        ) : null}
+      </Board>
+      <History seasons={seasons} />
+      <OutingLog outings={outings} />
     </>
   );
 }
