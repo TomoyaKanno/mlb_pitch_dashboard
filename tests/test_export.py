@@ -87,7 +87,7 @@ def test_export_writes_every_page_for_every_club_and_pitcher(tmp_path, monkeypat
     (out / "stale").mkdir(parents=True)
 
     count = export_site(
-        tmp_path / "in", out, {"season": 2026, "favorite_team_ids": [119]}, tmp_path / "none.json",
+        tmp_path / "in", out, {"season": 2026, "favorite_team_ids": [119]}, ROOT / "config/role_overrides.json",
     )
 
     files = {path.relative_to(out).as_posix() for path in out.rglob("*.json")}
@@ -98,7 +98,6 @@ def test_export_writes_every_page_for_every_club_and_pitcher(tmp_path, monkeypat
     assert (meta["portraits"], meta["replay_date"]) == (False, None)
     assert len(asked) == 1 and len(set(asked[0])) == 2
     team = json.loads((out / "teams/lad.json").read_text())
-    assert team["team_id"] == 119
     assert [arm["name"] for arm in team["bullpen"]["arms"]] == ["Pitcher 1191"]
     history = json.loads((out / "pitchers/1190.json").read_text())["seasons"]
     assert [(row["season"], row["total"]) for row in history] == [(year, 160) for year in range(2023, 2027)]
@@ -123,7 +122,7 @@ def test_replay_shows_the_season_as_it_stood_that_morning() -> None:
     upcoming = morning.next_games[119]
     assert (upcoming.game_date, upcoming.is_rest_day_today) == ("2026-07-20", True)
     assert upcoming.probable_pitcher_id == 1190
-    assert build(morning)["teams/lad.json"].as_of_date == "2026-07-19"
+    assert build(morning)["teams/lad.json"].bullpen.dates[-1] == "2026-07-18"
 
 
 def test_the_offseason_site_keeps_one_september_morning(tmp_path, monkeypatch) -> None:
@@ -133,7 +132,7 @@ def test_the_offseason_site_keeps_one_september_morning(tmp_path, monkeypatch) -
         write_snapshot(league(season, [f"{season}-09-19", f"{season}-09-20"]), finished, tmp_path / "in")
     out = tmp_path / "out"
 
-    export_site(tmp_path / "in", out, {"season": 2026, "favorite_team_ids": [119]}, tmp_path / "none.json")
+    export_site(tmp_path / "in", out, {"season": 2026, "favorite_team_ids": [119]}, ROOT / "config/role_overrides.json")
 
     def read(path: str) -> dict:
         return json.loads((out / path).read_text())

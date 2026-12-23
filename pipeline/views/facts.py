@@ -13,9 +13,9 @@ from ..schema import REGULAR_SEASON, AppearanceRecord, GameRecord, NextGameRecor
 LINE_FIELDS = tuple(item.name for item in fields(Line))
 
 
-def sum_line(rows: Iterable[AppearanceRecord]) -> dict[str, int]:
-    rows = list(rows)
-    return {name: sum(getattr(row, name) for row in rows) for name in LINE_FIELDS}
+def line(row: AppearanceRecord) -> dict[str, int]:
+    """One outing's results, as the fields of a contract ``Line``."""
+    return {name: getattr(row, name) for name in LINE_FIELDS}
 
 
 def _grouped[K, V](rows: Iterable[V], key: Callable[[V], K]) -> dict[K, list[V]]:

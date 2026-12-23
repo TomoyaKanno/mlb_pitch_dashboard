@@ -6,7 +6,7 @@ import {
 } from "./workload";
 
 const team: TeamSeason = {
-  team_id: 119, games: 100, wins: 60, losses: 40, total: 15_000, official_sp: 8_400, official_rp: 6_600,
+  team_id: 119, games: 100, total: 15_000, official_sp: 8_400, official_rp: 6_600,
   adjusted_sp: 8_900, adjusted_rp: 6_100, bulk_to_sp: 600, opener_to_rp: 100,
 };
 

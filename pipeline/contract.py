@@ -17,12 +17,11 @@ ArmGroup = Literal["active", "other", "unavailable"]
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Line:
-    """Countable pitching results for one outing or any sum of outings."""
+    """Countable pitching results for one outing."""
 
     pitches: int
     strikes: int
     outs: int
-    batters_faced: int
     hits: int
     runs: int
     earned_runs: int
@@ -45,7 +44,6 @@ class Club:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SnapshotStatus:
-    result: Literal["complete", "partial"]
     scheduled_games: int
     current_games: int
     stale_games: int
@@ -54,7 +52,6 @@ class SnapshotStatus:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Meta:
-    schema_version: int
     season: int
     generated_at: str
     data_commit: str | None
@@ -78,12 +75,8 @@ class GameSide:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class GamePitcher(Line):
-    """``era`` is the pitcher's regular-season mark for all teams, to date."""
-
     pitcher_id: int
     name: str
-    started: bool
-    era: float | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -97,10 +90,12 @@ class LastGame:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class Start(Line):
+class Start:
     game_pk: int
     date: str
     opponent_id: int
+    pitches: int
+    outs: int
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -111,7 +106,6 @@ class Starter:
     name: str
     days_rest: int | None
     recent_starts: list[Start]
-    relief_since_start: str | None
     relief_pitches_since_start: int
 
 
@@ -182,19 +176,23 @@ class RotationArm(Starter):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class PitcherTotals(Line):
+class PitcherTotals:
     pitcher_id: int
     name: str
     games: int
     starts: int
+    pitches: int
+    strikes: int
+    outs: int
+    earned_runs: int
+    walks: int
+    strikeouts: int
     adjusted_sp: int
     adjusted_rp: int
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class TeamReport:
-    team_id: int
-    as_of_date: str
     wins: int
     losses: int
     last_game: LastGame
@@ -243,8 +241,6 @@ class BullpensReport:
 class TeamSeason:
     team_id: int
     games: int
-    wins: int
-    losses: int
     total: int
     official_sp: int
     official_rp: int
@@ -296,7 +292,6 @@ class PitcherRow(PitcherTotals):
 
     team_id: int
     postseason_pitches: int
-    last_date: str
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -329,7 +324,6 @@ class Outing(Line):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PitcherReport:
-    pitcher_id: int
     name: str
     team_id: int
     seasons: list[PitcherSeason]

@@ -152,7 +152,7 @@ def test_last_game_follows_the_scheduled_start_not_the_game_id() -> None:
 
     assert report.last_game.game_pk == 800
     assert (report.last_game.away.score, report.last_game.home.score) == (4, 3)
-    assert [(row.pitcher_id, row.started) for row in report.last_game.pitchers] == [(2, True), (3, False)]
+    assert [row.pitcher_id for row in report.last_game.pitchers] == [2, 3]
     assert (report.wins, report.losses) == (1, 1)
 
 
@@ -164,7 +164,6 @@ def test_record_and_staff_totals_exclude_the_postseason() -> None:
     assert (report.wins, report.losses) == (1, 0)
     assert [(row.pitches, row.games) for row in report.staff] == [(90, 1)]
     assert report.last_game.game_type == "F"
-    assert report.last_game.pitchers[0].era == 9.0  # one earned run in three outs, regular season only
 
 
 def test_starter_rest_counts_off_days_and_reports_relief_since_the_start() -> None:
@@ -177,9 +176,9 @@ def test_starter_rest_counts_off_days_and_reports_relief_since_the_start() -> No
 
     assert row.days_rest == 4
     assert [(start.pitches, start.opponent_id) for start in row.recent_starts] == [(95, HOME), (88, AWAY)]
-    assert (row.relief_since_start, row.relief_pitches_since_start) == ("2026-07-18", 17)
+    assert row.relief_pitches_since_start == 17
     debut = starter(facts, 404, "Debut", "2026-07-20")
-    assert (debut.days_rest, debut.recent_starts, debut.relief_since_start) == (None, [], None)
+    assert (debut.days_rest, debut.recent_starts, debut.relief_pitches_since_start) == (None, [], 0)
 
 
 def test_next_game_carries_both_probable_starters() -> None:
@@ -270,7 +269,6 @@ def test_pitcher_rows_follow_trades_and_keep_the_postseason_apart() -> None:
     assert (row.name, row.team_id) == ("Current Name", AWAY)
     assert (row.pitches, row.games, row.starts, row.outs) == (105, 2, 1, 6)
     assert (row.adjusted_sp, row.adjusted_rp, row.postseason_pitches) == (80, 25, 30)
-    assert row.last_date == "2026-10-02"
 
 
 def test_pitcher_history_aligns_seasons_by_day_and_keeps_empty_ones() -> None:

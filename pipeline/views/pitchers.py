@@ -3,7 +3,8 @@ from __future__ import annotations
 from collections import defaultdict
 
 from ..contract import Outing, PitcherReport, PitcherRow, PitcherSeason, PitchersReport
-from .facts import LINE_FIELDS, SeasonFacts, days_between
+from ..schema import REGULAR_SEASON
+from .facts import SeasonFacts, days_between, line
 from .team import pitcher_totals
 
 
@@ -16,8 +17,7 @@ def pitchers_report(facts: SeasonFacts) -> PitchersReport:
             PitcherRow(
                 team_id=facts.current_team_id(pitcher_id),
                 postseason_pitches=sum(row.pitches for row in appearances if not facts.is_regular(row)),
-                last_date=appearances[-1].game_date,
-                **pitcher_totals(facts, pitcher_id, regular),  # type: ignore[arg-type]
+                **pitcher_totals(facts, pitcher_id, regular),
             )
         )
     return PitchersReport(pitchers=sorted(rows, key=lambda row: (-row.pitches, row.name, row.pitcher_id)))
@@ -31,7 +31,7 @@ class SeasonCurves:
     """
 
     def __init__(self, facts: SeasonFacts) -> None:
-        dates = [game.game_date for game in facts.games.values() if game.game_type == "R"]
+        dates = [game.game_date for game in facts.games.values() if game.game_type == REGULAR_SEASON]
         opening_day = min(dates)
         self.season = facts.season
         self.season_days = days_between(opening_day, max(dates))
@@ -54,7 +54,6 @@ class SeasonCurves:
 def pitcher_report(facts: SeasonFacts, curves: list[SeasonCurves], pitcher_id: int) -> PitcherReport:
     """One pitcher's current outings, newest first, and season-by-season curves."""
     return PitcherReport(
-        pitcher_id=pitcher_id,
         name=facts.pitcher_name(pitcher_id),
         team_id=facts.current_team_id(pitcher_id),
         seasons=[curve.of(pitcher_id) for curve in curves],
@@ -68,7 +67,7 @@ def pitcher_report(facts: SeasonFacts, curves: list[SeasonCurves], pitcher_id: i
                 is_home=facts.games[row.game_pk].home_team_id == row.team_id,
                 started=row.official_started,
                 adjusted_role=row.adjusted_role,  # type: ignore[arg-type]
-                **{name: getattr(row, name) for name in LINE_FIELDS},
+                **line(row),
             )
             for row in reversed(facts.by_pitcher.get(pitcher_id, []))
         ],

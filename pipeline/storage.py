@@ -1,3 +1,4 @@
+"""Reads and writes one season's files on the data branch."""
 from __future__ import annotations
 
 import hashlib
@@ -5,188 +6,136 @@ import json
 import os
 import tempfile
 from collections import defaultdict
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
-from typing import Any, TypeVar
-from collections.abc import Callable
+from typing import Any
 
 from .schema import (
+    SCHEMA_VERSION,
     AppearanceRecord,
     FetchStateRecord,
     GameRecord,
     NextGameRecord,
+    Record,
     RosterPitcherRecord,
-    SCHEMA_VERSION,
     Snapshot,
 )
 
 
-T = TypeVar("T")
+def season_dir(data_dir: Path, season: int) -> Path:
+    return data_dir / "seasons" / str(season)
 
 
-def _read_jsonl(path: Path, parser: Callable[[dict[str, Any]], T]) -> list[T]:
-    rows: list[T] = []
-    for line_number, line in enumerate(path.read_text().splitlines(), start=1):
-        if line.strip():
+def _read_months[R: Record](folder: Path, record: type[R]) -> Iterator[R]:
+    for path in sorted(folder.glob("*.jsonl")):
+        for number, line in enumerate(path.read_text().splitlines(), start=1):
             try:
-                rows.append(parser(json.loads(line)))
-            except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
-                raise ValueError(f"invalid record in {path}:{line_number}: {exc}") from exc
-    return rows
+                yield record.from_dict(json.loads(line))
+            except (TypeError, ValueError) as error:
+                raise ValueError(f"invalid record in {path}:{number}: {error}") from error
+
+
+def _read_document[R: Record](path: Path, season: int, rows: str, record: type[R]) -> Iterator[R]:
+    payload = json.loads(path.read_text())
+    if payload["schema_version"] != SCHEMA_VERSION:
+        raise ValueError(f"unsupported schema version in {path}")
+    if payload["season"] != season:
+        raise ValueError(f"{path} belongs to another season")
+    return map(record.from_dict, payload[rows])
+
+
+def _indexed[K, R](rows: Iterable[R], key: Callable[[R], K], label: str) -> dict[K, R]:
+    result: dict[K, R] = {}
+    for row in rows:
+        if key(row) in result:
+            raise ValueError(f"duplicate {label} {key(row)}")
+        result[key(row)] = row
+    return result
 
 
 def load_snapshot(data_dir: Path, season: int) -> Snapshot:
-    root = data_dir / "seasons" / str(season)
-    snapshot = Snapshot(season=season)
+    """One season as saved, or an empty one that has never been refreshed."""
+    root = season_dir(data_dir, season)
     if not root.exists():
-        return snapshot
-
-    for path in sorted((root / "games").glob("*.jsonl")):
-        for row in _read_jsonl(path, GameRecord.from_dict):
-            if row.game_pk in snapshot.games:
-                raise ValueError(f"duplicate game {row.game_pk}")
-            snapshot.games[row.game_pk] = row
-
-    for path in sorted((root / "appearances").glob("*.jsonl")):
-        for row in _read_jsonl(path, AppearanceRecord.from_dict):
-            if row.key in snapshot.appearances:
-                raise ValueError(f"duplicate appearance {row.key}")
-            snapshot.appearances[row.key] = row
-
-    state_path = root / "fetch-state.json"
-    payload = json.loads(state_path.read_text())
-    if int(payload.get("schema_version", 0)) != SCHEMA_VERSION:
-        raise ValueError(f"unsupported schema version in {state_path}")
-    if int(payload["season"]) != season:
-        raise ValueError(f"fetch state in {state_path} belongs to another season")
-    for value in payload.get("games", []):
-        row = FetchStateRecord.from_dict(value)
-        if row.game_pk in snapshot.fetch_state:
-            raise ValueError(f"duplicate fetch state {row.game_pk}")
-        snapshot.fetch_state[row.game_pk] = row
-
-    next_games_path = root / "next-games.json"
-    payload = json.loads(next_games_path.read_text())
-    if int(payload.get("schema_version", 0)) != SCHEMA_VERSION:
-        raise ValueError(f"unsupported schema version in {next_games_path}")
-    if int(payload["season"]) != season:
-        raise ValueError(f"next-game data in {next_games_path} belongs to another season")
-    for value in payload.get("games", []):
-        row = NextGameRecord.from_dict(value)
-        if row.team_id in snapshot.next_games:
-            raise ValueError(f"duplicate next game for team {row.team_id}")
-        snapshot.next_games[row.team_id] = row
-
-    roster_path = root / "roster-pitchers.json"
-    payload = json.loads(roster_path.read_text())
-    if int(payload.get("schema_version", 0)) != SCHEMA_VERSION:
-        raise ValueError(f"unsupported schema version in {roster_path}")
-    if int(payload["season"]) != season:
-        raise ValueError(f"roster data in {roster_path} belongs to another season")
-    for value in payload.get("pitchers", []):
-        row = RosterPitcherRecord.from_dict(value)
-        if row.key in snapshot.roster_pitchers:
-            raise ValueError(
-                f"duplicate roster pitcher {row.pitcher_id} for team {row.team_id}"
-            )
-        snapshot.roster_pitchers[row.key] = row
-    return snapshot
+        return Snapshot(season=season)
+    return Snapshot(
+        season=season,
+        games=_indexed(_read_months(root / "games", GameRecord), lambda row: row.game_pk, "game"),
+        appearances=_indexed(
+            _read_months(root / "appearances", AppearanceRecord), lambda row: row.key, "appearance",
+        ),
+        fetch_state=_indexed(
+            _read_document(root / "fetch-state.json", season, "games", FetchStateRecord),
+            lambda row: row.game_pk, "fetch state",
+        ),
+        next_games=_indexed(
+            _read_document(root / "next-games.json", season, "games", NextGameRecord),
+            lambda row: row.team_id, "next game for team",
+        ),
+        roster_pitchers=_indexed(
+            _read_document(root / "roster-pitchers.json", season, "pitchers", RosterPitcherRecord),
+            lambda row: row.key, "roster pitcher",
+        ),
+    )
 
 
-def _jsonl(rows: list[dict[str, Any]]) -> str:
-    return "".join(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n" for row in rows)
+def _months[R: (GameRecord, AppearanceRecord)](
+    folder: str, rows: Iterable[R], order: Callable[[R], tuple[Any, ...]],
+) -> dict[str, str]:
+    """One JSON Lines file for each month, so a refresh rewrites only recent ones."""
+    months: dict[str, list[str]] = defaultdict(list)
+    for row in sorted(rows, key=order):
+        months[row.game_date[:7]].append(json.dumps(row.to_dict(), sort_keys=True, separators=(",", ":")) + "\n")
+    return {f"{folder}/{month}.jsonl": "".join(lines) for month, lines in months.items()}
+
+
+def _document[R: Record](season: int, name: str, rows: Iterable[R], order: Callable[[R], Any]) -> str:
+    return _pretty({
+        "schema_version": SCHEMA_VERSION,
+        "season": season,
+        name: [row.to_dict() for row in sorted(rows, key=order)],
+    })
+
+
+def _pretty(payload: dict[str, Any]) -> str:
+    return json.dumps(payload, indent=2, sort_keys=True) + "\n"
 
 
 def _atomic_write(path: Path, content: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as handle:
         handle.write(content)
-        temporary = Path(handle.name)
-    os.replace(temporary, path)
+    os.replace(handle.name, path)
 
 
-def write_snapshot(snapshot: Snapshot, refresh: dict[str, Any], data_dir: Path) -> dict[str, Any]:
-    root = data_dir / "seasons" / str(snapshot.season)
-    partitions: dict[str, str] = {}
-    games_by_month: dict[str, list[GameRecord]] = defaultdict(list)
-    appearances_by_month: dict[str, list[AppearanceRecord]] = defaultdict(list)
-
-    for row in snapshot.games.values():
-        games_by_month[row.game_date[:7]].append(row)
-    for row in snapshot.appearances.values():
-        appearances_by_month[row.game_date[:7]].append(row)
-
-    for month, rows in games_by_month.items():
-        path = f"games/{month}.jsonl"
-        partitions[path] = _jsonl(
-            [row.to_dict() for row in sorted(rows, key=lambda item: (item.game_date, item.game_pk))]
-        )
-    for month, rows in appearances_by_month.items():
-        path = f"appearances/{month}.jsonl"
-        partitions[path] = _jsonl(
-            [
-                row.to_dict()
-                for row in sorted(
-                    rows,
-                    key=lambda item: (item.game_date, item.game_pk, item.team_id, item.appearance_order),
-                )
-            ]
-        )
-
-    state_payload = {
-        "schema_version": SCHEMA_VERSION,
-        "season": snapshot.season,
-        "games": [
-            row.to_dict() for row in sorted(snapshot.fetch_state.values(), key=lambda item: item.game_pk)
-        ],
-    }
-    partitions["fetch-state.json"] = json.dumps(state_payload, indent=2, sort_keys=True) + "\n"
-    next_games_payload = {
-        "schema_version": SCHEMA_VERSION,
-        "season": snapshot.season,
-        "games": [
-            row.to_dict() for row in sorted(snapshot.next_games.values(), key=lambda item: item.team_name)
-        ],
-    }
-    partitions["next-games.json"] = json.dumps(next_games_payload, indent=2, sort_keys=True) + "\n"
-    roster_payload = {
-        "schema_version": SCHEMA_VERSION,
-        "season": snapshot.season,
-        "pitchers": [
-            row.to_dict()
-            for row in sorted(
-                snapshot.roster_pitchers.values(),
-                key=lambda item: (
-                    item.team_name,
-                    item.depth_order is None,
-                    item.depth_order if item.depth_order is not None else 10**9,
-                    item.pitcher_name,
-                ),
-            )
-        ],
-    }
-    partitions["roster-pitchers.json"] = json.dumps(roster_payload, indent=2, sort_keys=True) + "\n"
-
-    expected = {root / relative for relative in partitions}
-    for directory in (root / "games", root / "appearances"):
-        if directory.exists():
-            for old_path in directory.glob("*.jsonl"):
-                if old_path not in expected:
-                    old_path.unlink()
-    for relative, content in partitions.items():
-        _atomic_write(root / relative, content)
-
+def write_snapshot(snapshot: Snapshot, refresh: dict[str, Any], data_dir: Path) -> None:
+    """Save a season and a manifest that records the refresh and every file's hash."""
+    root, season = season_dir(data_dir, snapshot.season), snapshot.season
     files = {
-        relative: {
-            "bytes": len(content.encode()),
-            "sha256": hashlib.sha256(content.encode()).hexdigest(),
-        }
-        for relative, content in sorted(partitions.items())
+        **_months("games", snapshot.games.values(), lambda row: (row.game_date, row.game_pk)),
+        **_months(
+            "appearances", snapshot.appearances.values(),
+            lambda row: (row.game_date, row.game_pk, row.team_id, row.appearance_order),
+        ),
+        "fetch-state.json": _document(season, "games", snapshot.fetch_state.values(), lambda row: row.game_pk),
+        "next-games.json": _document(season, "games", snapshot.next_games.values(), lambda row: row.team_name),
+        # Depth-chart order, then everyone else by name.
+        "roster-pitchers.json": _document(
+            season, "pitchers", snapshot.roster_pitchers.values(),
+            lambda row: (row.team_name, row.depth_order is None, row.depth_order or 0, row.pitcher_name),
+        ),
     }
-    manifest = {
+    for old_path in root.glob("*/*.jsonl"):
+        if old_path.relative_to(root).as_posix() not in files:
+            old_path.unlink()
+    for name, content in files.items():
+        _atomic_write(root / name, content)
+    _atomic_write(root / "manifest.json", _pretty({
         "schema_version": SCHEMA_VERSION,
-        "season": snapshot.season,
+        "season": season,
         **refresh,
-        "files": files,
-    }
-    _atomic_write(root / "manifest.json", json.dumps(manifest, indent=2, sort_keys=True) + "\n")
-    return manifest
+        "files": {
+            name: {"bytes": len(content.encode()), "sha256": hashlib.sha256(content.encode()).hexdigest()}
+            for name, content in files.items()
+        },
+    }))

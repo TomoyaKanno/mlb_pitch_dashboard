@@ -5,12 +5,12 @@ import httpx
 import pytest
 
 import pipeline.mlb as mlb_module
-from pipeline.mlb import MLBClient, RateLimiter, fetch_game_batch
+from pipeline.mlb import MLBClient, RateLimiter, fetch_box_scores
 from tests.factories import boxscore, game
 
 
 class StubClient:
-    """Minimal stand-in exposing the one method fetch_game_batch calls."""
+    """Minimal stand-in exposing the one method fetch_box_scores calls."""
 
     def __init__(self, failing_pks: set[int]):
         self.failing_pks = failing_pks
@@ -40,7 +40,11 @@ def _fake_asyncio(monkeypatch):
 
 
 async def _request_with_transport(handler):
-    client = MLBClient(concurrency=1, rate_per_sec=0)
+    async def at_once() -> None:
+        pass
+
+    client = MLBClient()
+    client._limiter.acquire = at_once
     await client._client.aclose()
     client._client = httpx.AsyncClient(
         base_url=mlb_module.BASE_URL,
@@ -51,30 +55,13 @@ async def _request_with_transport(handler):
         return payload, client.api_calls
 
 
-def test_batch_isolates_failures_and_processes_the_rest():
+def test_one_failed_game_does_not_lose_the_rest():
     games = [game(pk, "2026-06-01") for pk in range(5)]
-    client = StubClient(failing_pks={2})
-    processed: list[int] = []
+    fetched, errors = asyncio.run(fetch_box_scores(StubClient(failing_pks={2}), games))
 
-    def on_result(fetched, appearances):
-        processed.append(fetched.game_pk)
-
-    failures = asyncio.run(fetch_game_batch(client, games, on_result))
-
-    assert sorted(processed) == [0, 1, 3, 4]
-    assert [(failed.game_pk, error) for failed, error in failures] == [(2, "RuntimeError: boom")]
-
-
-def test_batch_with_all_failures_returns_them_without_raising():
-    games = [game(pk, "2026-06-01") for pk in range(3)]
-    client = StubClient(failing_pks={0, 1, 2})
-
-    def on_result(fetched, appearances):  # pragma: no cover - never called
-        raise AssertionError("on_result should not run for a failed game")
-
-    failures = asyncio.run(fetch_game_batch(client, games, on_result))
-
-    assert len(failures) == 3
+    assert sorted(fetched) == [0, 1, 3, 4]
+    assert fetched[3] == boxscore(games[3])
+    assert errors == {2: "RuntimeError: boom"}
 
 
 def test_rate_limiter_paces_request_starts_without_using_wall_clock(monkeypatch):
@@ -101,19 +88,6 @@ def test_rate_limiter_paces_request_starts_without_using_wall_clock(monkeypatch)
 
     assert delays == pytest.approx([0.02, 0.02, 0.02, 0.02])
     assert clock.now == pytest.approx(10.08)
-
-
-def test_rate_limiter_disabled_is_noop(monkeypatch):
-    delays = _fake_asyncio(monkeypatch)
-    limiter = RateLimiter(rate_per_sec=0)
-
-    async def run():
-        for _ in range(100):
-            await limiter.acquire()
-
-    asyncio.run(run())
-
-    assert delays == []
 
 
 def test_client_retries_transport_errors(monkeypatch):
@@ -209,9 +183,3 @@ def test_client_does_not_retry_nonretryable_client_error(monkeypatch):
 
     assert attempts == 1
     assert delays == []
-
-
-@pytest.mark.parametrize("kwargs", [{"concurrency": 0}, {"rate_per_sec": -1}])
-def test_client_rejects_invalid_pacing_configuration(kwargs):
-    with pytest.raises(ValueError):
-        MLBClient(**kwargs)

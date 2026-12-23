@@ -12,14 +12,14 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from .check import check_persisted_snapshot
-from .classify import load_role_overrides
+from .check import load_checked_snapshot
+from .classify import Overrides, load_role_overrides
 from .clubs import CLUBS
 from .contract import Club, Meta, SnapshotStatus
 from .portraits import portraits_available
 from .replay import offseason_replay, rewind, rewind_manifest
-from .schema import SCHEMA_VERSION, Snapshot
-from .storage import load_snapshot
+from .schema import Snapshot
+from .storage import season_dir
 from .validation import snapshot_coverage
 from .views.bullpen import bullpen_board, bullpen_ranks, bullpens_report
 from .views.facts import SeasonFacts
@@ -37,11 +37,11 @@ class NotPublishable(ValueError):
 
 def build_files(
     current: Snapshot,
-    history: list[Snapshot],
+    history: list[SeasonCurves],
     manifest: dict[str, Any],
     *,
     favorite_team_ids: list[int],
-    overrides: dict[str, dict[str, str]],
+    overrides: Overrides,
     data_commit: str | None,
     replay_date: date | None = None,
     portraits: bool = True,
@@ -56,11 +56,10 @@ def build_files(
         )
 
     yield "meta.json", Meta(
-        schema_version=SCHEMA_VERSION,
         season=current.season,
         generated_at=manifest["generated_at"],
         data_commit=data_commit,
-        status=SnapshotStatus(result=manifest["result"], **snapshot_coverage(current)),
+        status=SnapshotStatus(**snapshot_coverage(current)),
         regular_season_end=manifest["season_dates"]["regular_end"],
         postseason_end=manifest["season_dates"]["postseason_end"],
         replay_date=replay_date.isoformat() if replay_date else None,
@@ -81,15 +80,10 @@ def build_files(
     yield "season.json", season_report(facts)
     yield "trends.json", trends_report(facts)
     yield "pitchers.json", pitchers_report(facts)
-    curves = [SeasonCurves(SeasonFacts(snapshot)) for snapshot in history] + [SeasonCurves(facts)]
+    curves = [*history, SeasonCurves(facts)]
     for pitcher_id in facts.pitchers:
         yield f"pitchers/{pitcher_id}.json", pitcher_report(facts, curves, pitcher_id)
     yield "reviews.json", reviews_report(facts, overrides, manifest["role_reviewed_through"])
-
-
-def _load(data_dir: Path, season: int) -> Snapshot:
-    check_persisted_snapshot(data_dir, season)
-    return load_snapshot(data_dir, season)
 
 
 def _busiest_pitchers(snapshot: Snapshot) -> tuple[int, int]:
@@ -105,15 +99,18 @@ def export_site(
     data_dir: Path, out_dir: Path, config: dict[str, Any], overrides_path: Path, as_of: date | None = None,
 ) -> int:
     season = int(config["season"])
-    current = _load(data_dir, season)
-    manifest = json.loads((data_dir / "seasons" / str(season) / "manifest.json").read_text())
+    current = load_checked_snapshot(data_dir, season)
+    manifest = json.loads((season_dir(data_dir, season) / "manifest.json").read_text())
     if as_of is not None:
         current, manifest = rewind(current, as_of), rewind_manifest(manifest, as_of)
     sites = {out_dir: (current, manifest)}
     replay_date = offseason_replay(manifest)
     if replay_date is not None:
         sites[out_dir / "replay"] = rewind(current, replay_date), rewind_manifest(manifest, replay_date)
-    history = [_load(data_dir, year) for year in range(season - HISTORY_SEASONS, season)]
+    history = [
+        SeasonCurves(SeasonFacts(load_checked_snapshot(data_dir, year)))
+        for year in range(season - HISTORY_SEASONS, season)
+    ]
     overrides = load_role_overrides(overrides_path, season).overrides
     portraits = portraits_available(_busiest_pitchers(current))
     shutil.rmtree(out_dir, ignore_errors=True)
