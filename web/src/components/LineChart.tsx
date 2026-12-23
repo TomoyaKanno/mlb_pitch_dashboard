@@ -1,6 +1,7 @@
 import {useState, type PointerEvent, type ReactNode} from "react";
 import {useWidth} from "../lib/size";
-import {rangeTicks, type BandPoint, type Point} from "../lib/workload";
+import {shortMonth} from "../lib/format";
+import {dayToDate, rangeTicks, type BandPoint, type Point} from "../lib/workload";
 import css from "./LineChart.module.css";
 
 export interface Line {
@@ -10,11 +11,6 @@ export interface Line {
 }
 
 const MARGIN = {top: 12, right: 12, bottom: 26, left: 44};
-
-/** Nearest point at or before the pointer, falling back to the first. */
-function pointAt(points: readonly Point[], x: number): Point | undefined {
-  return points.findLast((point) => point.x <= x) ?? points[0];
-}
 
 /** A responsive line chart: text stays one size because the SVG is drawn at its real width. */
 export function LineChart({
@@ -37,7 +33,7 @@ export function LineChart({
   const ys = [...points.map((point) => point.y), ...(band ?? []).map((point) => point.high), ...(fromZero ? [0] : [])];
   const [x0, x1] = [Math.min(...xs), Math.max(...xs)];
   const yTicks = rangeTicks(Math.min(...ys), Math.max(...ys));
-  const [y0, y1] = [yTicks[0]!, yTicks[yTicks.length - 1]!];
+  const [y0, y1] = [yTicks[0]!, yTicks.at(-1)!];
   const plot = {width: width - MARGIN.left - MARGIN.right, height: height - MARGIN.top - MARGIN.bottom};
   const px = (x: number) => MARGIN.left + ((x - x0) / (x1 - x0 || 1)) * plot.width;
   const py = (y: number) => MARGIN.top + plot.height - ((y - y0) / (y1 - y0 || 1)) * plot.height;
@@ -48,14 +44,12 @@ export function LineChart({
   function follow(event: PointerEvent<SVGSVGElement>) {
     const left = event.currentTarget.getBoundingClientRect().left;
     const x = x0 + ((event.clientX - left - MARGIN.left) / plot.width) * (x1 - x0);
-    const nearest = lines[0]!.points.reduce(
-      (best, point) => (Math.abs(point.x - x) < Math.abs(best - x) ? point.x : best), lines[0]!.points[0]!.x,
-    );
-    setHoverX(nearest);
+    setHoverX(lines[0]!.points.reduce((best, point) => (Math.abs(point.x - x) < Math.abs(best.x - x) ? point : best)).x);
   }
 
+  // Each line's latest point at or before the pointer.
   const values = hoverX == null ? [] : lines.flatMap((line) => {
-    const point = pointAt(line.points.filter((item) => item.x <= hoverX), hoverX);
+    const point = line.points.findLast((item) => item.x <= hoverX);
     return point ? [{name: line.name, y: point.y, style: line.style}] : [];
   });
 
@@ -109,19 +103,11 @@ export function LineChart({
 
 /** One label per month, centered on the part of the month the chart covers. */
 export function monthTicks(firstDay: number, lastDay: number): {x: number; label: string}[] {
-  const name = new Intl.DateTimeFormat("en-US", {month: "short", timeZone: "UTC"});
-  const day = (date: Date) => date.getTime() / 86_400_000;
-  const ticks: {x: number; label: string}[] = [];
-  const cursor = new Date(firstDay * 86_400_000);
-  cursor.setUTCDate(1);
-  while (day(cursor) <= lastDay) {
-    const start = Math.max(day(cursor), firstDay);
-    const label = name.format(cursor);
-    cursor.setUTCMonth(cursor.getUTCMonth() + 1);
-    const end = Math.min(day(cursor) - 1, lastDay);
-    if (end - start >= 9) ticks.push({x: (start + end) / 2, label});
-  }
-  return ticks;
+  const months = Map.groupBy(
+    Array.from({length: lastDay - firstDay + 1}, (_, index) => firstDay + index), (day) => shortMonth(dayToDate(day)),
+  );
+  return [...months].filter(([, days]) => days.length >= 10)
+    .map(([label, days]) => ({x: (days[0]! + days.at(-1)!) / 2, label}));
 }
 
 export function ChartKeys({items}: {items: readonly {label: string; style: "main" | "reference" | "band"}[]}) {

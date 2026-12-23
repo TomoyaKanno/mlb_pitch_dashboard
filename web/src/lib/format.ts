@@ -18,13 +18,13 @@ const calendar = (options: Intl.DateTimeFormatOptions) => {
 };
 export const shortDate = calendar({month: "short", day: "numeric"});
 export const monthName = calendar({month: "long"});
+export const shortMonth = calendar({month: "short"});
 export const weekday = calendar({weekday: "long"});
 export const fullDate = calendar({weekday: "long", month: "long", day: "numeric"});
 
+const clock = new Intl.DateTimeFormat("en-US", {hour: "numeric", minute: "2-digit"});
 /** A scheduled start, in the reader's own time zone. */
-export function localTime(datetime: string): string {
-  return new Intl.DateTimeFormat("en-US", {hour: "numeric", minute: "2-digit"}).format(new Date(datetime));
-}
+export const localTime = (datetime: string) => clock.format(new Date(datetime));
 
 export const innings = (outs: number) => `${Math.floor(outs / 3)}.${outs % 3}`;
 export const era = (line: Pick<Line, "earned_runs" | "outs">) => (

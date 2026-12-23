@@ -1,16 +1,17 @@
+"""Refreshes one season from MLB and saves it for the site to build from."""
 from __future__ import annotations
 
 import argparse
 import asyncio
 import json
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
-from collections.abc import Callable
 
-from .classify import Appearance, Classification, classify_appearances, load_role_overrides
-from .mlb import MLBClient, eastern_today, fetch_game_batch
+from .classify import Classification, Overrides, classify_appearances, load_role_overrides
+from .mlb import MLBClient, eastern_today, fetch_box_scores
 from .schema import (
     REGULAR_SEASON,
     AppearanceRecord,
@@ -21,7 +22,7 @@ from .schema import (
     SeasonDates,
     Snapshot,
 )
-from .storage import load_snapshot, write_snapshot
+from .storage import load_snapshot, season_dir, write_snapshot
 from .validation import SnapshotValidationError, snapshot_coverage, validate_snapshot
 
 
@@ -42,9 +43,6 @@ class RefreshSummary:
     # Recorded with the snapshot so the marker always describes the
     # classifications actually persisted, not the source checkout's config.
     role_reviewed_through: str | None
-
-    def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
 
 
 def games_to_refresh(
@@ -109,7 +107,7 @@ async def scheduled_skip_reason(
     now: datetime | None = None,
     client_factory: Callable[[], Any] = MLBClient,
 ) -> str | None:
-    manifest_path = data_dir / "seasons" / str(season) / "manifest.json"
+    manifest_path = season_dir(data_dir, season) / "manifest.json"
     manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else None
     async with client_factory() as client:
         dates = await client.season_dates(season)
@@ -118,29 +116,14 @@ async def scheduled_skip_reason(
     )
 
 
-def _classify(snapshot: Snapshot, overrides: dict[str, Any]) -> None:
+def _classify(snapshot: Snapshot, overrides: Overrides) -> None:
     """Attach adjusted roles to every appearance.
 
     Role adjustment describes regular-season staff plans. Postseason games keep
     MLB's official role and never influence a regular-season classification.
     """
-    regular = [
-        row for row in snapshot.appearances.values()
-        if snapshot.games[row.game_pk].game_type == REGULAR_SEASON
-    ]
     classifications = classify_appearances(
-        [
-            Appearance(
-                game_pk=row.game_pk,
-                game_date=date.fromisoformat(row.game_date),
-                team_id=row.team_id,
-                pitcher_id=row.pitcher_id,
-                pitches=row.pitches,
-                official_started=row.official_started,
-                appearance_order=row.appearance_order,
-            )
-            for row in regular
-        ],
+        (row for row in snapshot.appearances.values() if snapshot.games[row.game_pk].game_type == REGULAR_SEASON),
         overrides,
     )
 
@@ -191,13 +174,11 @@ async def update_season(
     *,
     force: bool = False,
     reconcile_days: int = 7,
-    overrides: dict[str, Any] | None = None,
+    overrides: Overrides | None = None,
     role_reviewed_through: str | None = None,
     now: datetime | None = None,
     client_factory: Callable[[], Any] = MLBClient,
 ) -> RefreshSummary:
-    if reconcile_days < 0:
-        raise ValueError("reconcile_days must be zero or greater")
     now = now or datetime.now(timezone.utc)
     attempted_at = now.astimezone(timezone.utc).isoformat()
     overrides = overrides or {}
@@ -227,11 +208,8 @@ async def update_season(
         pending = games_to_refresh(
             list(games.values()), snapshot, force=force, reconcile_days=reconcile_days, as_of=now.date(),
         )
-        fetched: dict[int, list[AppearanceRecord]] = {}
-        failures = await fetch_game_batch(
-            client, pending, lambda game, rows: fetched.__setitem__(game.game_pk, rows),
-        )
-        api_calls = int(client.api_calls)
+        fetched, errors = await fetch_box_scores(client, pending)
+        api_calls = client.api_calls
 
     snapshot.appearances = {
         key: row for key, row in snapshot.appearances.items() if row.game_pk not in fetched
@@ -240,7 +218,6 @@ async def update_season(
         lambda row: row.key,
         "duplicate appearance returned by MLB",
     )
-    errors = {game.game_pk: error for game, error in failures}
     for game in pending:
         previous = snapshot.fetch_state.get(game.game_pk)
         error = errors.get(game.game_pk)
@@ -268,17 +245,17 @@ async def update_season(
     coverage = snapshot_coverage(snapshot)
     summary = RefreshSummary(
         season=season,
-        result=_result(len(pending), len(failures), coverage["current_games"]),
+        result=_result(len(pending), len(errors), coverage["current_games"]),
         generated_at=attempted_at,
         api_calls=api_calls,
         games_requested=len(pending),
-        games_fetched=len(pending) - len(failures),
-        games_failed=len(failures),
+        games_fetched=len(fetched),
+        games_failed=len(errors),
         season_dates=season_dates,
         role_reviewed_through=role_reviewed_through,
         **coverage,
     )
-    write_snapshot(snapshot, summary.to_dict(), data_dir)
+    write_snapshot(snapshot, asdict(summary), data_dir)
     return summary
 
 
@@ -288,8 +265,8 @@ def _result(requested: int, failed: int, current: int) -> str:
     return "failed" if failed == requested and not current else "partial"
 
 
-def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Update a durable MLB season snapshot")
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--season", required=True, type=int)
     parser.add_argument("--data-dir", required=True, type=Path)
     parser.add_argument("--force", action="store_true")
@@ -300,11 +277,7 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Skip outside the season once its final reconciliation is complete",
     )
-    return parser
-
-
-def main() -> None:
-    args = _parser().parse_args()
+    args = parser.parse_args()
     if args.only_when_due and not args.force:
         reason = asyncio.run(
             scheduled_skip_reason(args.season, args.data_dir, reconcile_days=args.reconcile_days)
@@ -323,7 +296,7 @@ def main() -> None:
             role_reviewed_through=overrides_file.reviewed_through,
         )
     )
-    print(json.dumps(summary.to_dict(), indent=2, sort_keys=True))
+    print(json.dumps(asdict(summary), indent=2, sort_keys=True))
 
 
 if __name__ == "__main__":

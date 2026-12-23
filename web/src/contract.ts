@@ -8,7 +8,6 @@ export interface Line {
   pitches: number;
   strikes: number;
   outs: number;
-  batters_faced: number;
   hits: number;
   runs: number;
   earned_runs: number;
@@ -26,7 +25,6 @@ export interface Club {
 }
 
 export interface SnapshotStatus {
-  result: "complete" | "partial";
   scheduled_games: number;
   current_games: number;
   stale_games: number;
@@ -34,7 +32,6 @@ export interface SnapshotStatus {
 }
 
 export interface Meta {
-  schema_version: number;
   season: number;
   generated_at: string;
   data_commit: string | null;
@@ -55,8 +52,6 @@ export interface GameSide {
 export interface GamePitcher extends Line {
   pitcher_id: number;
   name: string;
-  started: boolean;
-  era: number | null;
 }
 
 export interface LastGame {
@@ -68,10 +63,12 @@ export interface LastGame {
   pitchers: GamePitcher[];
 }
 
-export interface Start extends Line {
+export interface Start {
   game_pk: number;
   date: string;
   opponent_id: number;
+  pitches: number;
+  outs: number;
 }
 
 export interface Starter {
@@ -79,7 +76,6 @@ export interface Starter {
   name: string;
   days_rest: number | null;
   recent_starts: Start[];
-  relief_since_start: string | null;
   relief_pitches_since_start: number;
 }
 
@@ -133,18 +129,22 @@ export interface RotationArm extends Starter {
   start_days: number[];
 }
 
-export interface PitcherTotals extends Line {
+export interface PitcherTotals {
   pitcher_id: number;
   name: string;
   games: number;
   starts: number;
+  pitches: number;
+  strikes: number;
+  outs: number;
+  earned_runs: number;
+  walks: number;
+  strikeouts: number;
   adjusted_sp: number;
   adjusted_rp: number;
 }
 
 export interface TeamReport {
-  team_id: number;
-  as_of_date: string;
   wins: number;
   losses: number;
   last_game: LastGame;
@@ -181,8 +181,6 @@ export interface BullpensReport {
 export interface TeamSeason {
   team_id: number;
   games: number;
-  wins: number;
-  losses: number;
   total: number;
   official_sp: number;
   official_rp: number;
@@ -222,7 +220,6 @@ export interface TrendsReport {
 export interface PitcherRow extends PitcherTotals {
   team_id: number;
   postseason_pitches: number;
-  last_date: string;
 }
 
 export interface PitchersReport {
@@ -249,7 +246,6 @@ export interface Outing extends Line {
 }
 
 export interface PitcherReport {
-  pitcher_id: number;
   name: string;
   team_id: number;
   seasons: PitcherSeason[];

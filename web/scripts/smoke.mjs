@@ -23,9 +23,11 @@ const REPLAY = [
   {hash: "?replay", expect: ['h2:text("Next game")', row("last-game"), TREND], click: "text=Back to the latest", then: ['h2:text("No more games")']},
   {hash: "?replay#/bullpens", expect: ["[data-board] table tbody th a"]},
 ];
-const SIZES = [
-  {name: "phone", viewport: {width: 375, height: 812}, isMobile: true, hasTouch: true, deviceScaleFactor: 2},
-  {name: "desktop", viewport: {width: 1280, height: 900}},
+const PHONE = {viewport: {width: 375, height: 812}, isMobile: true, hasTouch: true, deviceScaleFactor: 2};
+const VISITORS = [
+  {name: "phone-light", colorScheme: "light", ...PHONE},
+  {name: "phone-dark", colorScheme: "dark", ...PHONE},
+  {name: "desktop", colorScheme: "light", viewport: {width: 1280, height: 900}},
 ];
 
 const screenshots = process.env.SMOKE_SCREENSHOTS;
@@ -59,45 +61,44 @@ async function checkAccess(page, where) {
   problems.push(...violations.map((violation) => `${where}: ${violation}`));
 }
 
-for (const {name, ...device} of SIZES) {
-  for (const colorScheme of name === "phone" ? ["light", "dark"] : ["light"]) {
-    const context = await browser.newContext({...device, colorScheme, reducedMotion: "reduce"});
-    const page = await context.newPage();
-    // Open the site at the moment its data was generated, whatever today is.
-    await page.clock.setFixedTime(new Date(Date.parse(meta.generated_at) + 3_600_000));
-    let where = "";
-    page.on("pageerror", (error) => problems.push(`${where}: ${error.message}`));
-    page.on("console", (message) => {
-      if (message.type() === "error" && !message.text().startsWith("Failed to load resource")) {
-        problems.push(`${where}: ${message.text().split("\n")[0]}`);
-      }
-    });
-    page.on("response", (response) => {
-      if (response.url().startsWith(origin) && !response.ok() && response.status() !== 304) {
-        problems.push(`${where}: ${response.status()} for ${response.url()}`);
-      }
-    });
-    for (const {hash, expect, click, then = []} of meta.replay_date ? [...PAGES, ...REPLAY] : PAGES) {
-      where = `${name} ${colorScheme} ${hash || "home"}`;
-      try {
-        await visit(page, where, `${origin}${hash}`, async () => {
-          for (const selector of expect) await page.waitForSelector(selector, {timeout: 10_000, state: "attached"});
-          const file = `${screenshots}/${name}-${colorScheme}-${hash.replace(/\W+/g, "") || "home"}`;
-          if (screenshots) await page.screenshot({path: `${file}.png`, fullPage: true});
-          await checkAccess(page, where);
-          if (!click) return;
-          await page.locator(click).first().click();
-          for (const selector of then) await page.waitForSelector(selector, {timeout: 10_000, state: "attached"});
-          await checkAccess(page, `${where}, opened`);
-          if (screenshots) await page.screenshot({path: `${file}-open.png`, fullPage: true});
-        });
-      } catch (error) {
-        problems.push(`${where}: ${error.message.split("\n")[0]}`);
-      }
+async function checkSite({name, colorScheme, ...device}) {
+  const context = await browser.newContext({...device, colorScheme, reducedMotion: "reduce"});
+  const page = await context.newPage();
+  // Open the site at the moment its data was generated, whatever today is.
+  await page.clock.setFixedTime(new Date(Date.parse(meta.generated_at) + 3_600_000));
+  let where = "";
+  page.on("pageerror", (error) => problems.push(`${where}: ${error.message}`));
+  page.on("console", (message) => {
+    if (message.type() === "error" && !message.text().startsWith("Failed to load resource")) {
+      problems.push(`${where}: ${message.text().split("\n")[0]}`);
     }
-    await context.close();
+  });
+  page.on("response", (response) => {
+    if (response.url().startsWith(origin) && !response.ok() && response.status() !== 304) {
+      problems.push(`${where}: ${response.status()} for ${response.url()}`);
+    }
+  });
+  for (const {hash, expect, click, then = []} of meta.replay_date ? [...PAGES, ...REPLAY] : PAGES) {
+    where = `${name} ${hash || "home"}`;
+    try {
+      await visit(page, where, `${origin}${hash}`, async () => {
+        for (const selector of expect) await page.waitForSelector(selector, {timeout: 10_000, state: "attached"});
+        const file = `${screenshots}/${name}-${hash.replace(/\W+/g, "") || "home"}`;
+        if (screenshots) await page.screenshot({path: `${file}.png`, fullPage: true});
+        await checkAccess(page, where);
+        if (!click) return;
+        await page.locator(click).first().click();
+        for (const selector of then) await page.waitForSelector(selector, {timeout: 10_000, state: "attached"});
+        await checkAccess(page, `${where}, opened`);
+        if (screenshots) await page.screenshot({path: `${file}-open.png`, fullPage: true});
+      });
+    } catch (error) {
+      problems.push(`${where}: ${error.message.split("\n")[0]}`);
+    }
   }
+  await context.close();
 }
+await Promise.all(VISITORS.map(checkSite));
 
 // A page whose data cannot load says so, and recovers when asked to try again.
 const page = await browser.newPage();

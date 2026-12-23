@@ -5,7 +5,6 @@ from collections import defaultdict
 from ..contract import CompleteGame, SeasonReport, TeamSeason, TeamTrend, TrendsReport
 from ..schema import AppearanceRecord
 from .facts import SeasonFacts
-from .team import record
 
 
 def _pitches(rows: list[AppearanceRecord], **match: object) -> int:
@@ -17,24 +16,20 @@ def season_report(facts: SeasonFacts) -> SeasonReport:
     for row in facts.regular:
         by_team[row.team_id].append(row)
 
-    teams = []
-    for team_id, rows in by_team.items():
-        wins, losses = record(facts, team_id)
-        teams.append(
-            TeamSeason(
-                team_id=team_id,
-                games=len({row.game_pk for row in rows}),
-                wins=wins,
-                losses=losses,
-                total=_pitches(rows),
-                official_sp=_pitches(rows, official_started=True),
-                official_rp=_pitches(rows, official_started=False),
-                adjusted_sp=_pitches(rows, adjusted_role="SP"),
-                adjusted_rp=_pitches(rows, adjusted_role="RP"),
-                bulk_to_sp=_pitches(rows, official_started=False, adjusted_role="SP"),
-                opener_to_rp=_pitches(rows, official_started=True, adjusted_role="RP"),
-            )
+    teams = [
+        TeamSeason(
+            team_id=team_id,
+            games=len({row.game_pk for row in rows}),
+            total=_pitches(rows),
+            official_sp=_pitches(rows, official_started=True),
+            official_rp=_pitches(rows, official_started=False),
+            adjusted_sp=_pitches(rows, adjusted_role="SP"),
+            adjusted_rp=_pitches(rows, adjusted_role="RP"),
+            bulk_to_sp=_pitches(rows, official_started=False, adjusted_role="SP"),
+            opener_to_rp=_pitches(rows, official_started=True, adjusted_role="RP"),
         )
+        for team_id, rows in sorted(by_team.items())
+    ]
 
     # Game grain, not day grain: a doubleheader can pair a complete game with a
     # bullpen game. One pitcher for the whole game is the definition.
@@ -50,7 +45,7 @@ def season_report(facts: SeasonFacts) -> SeasonReport:
         for (game_pk, team_id), rows in facts.by_game_team.items()
         if len(rows) == 1 and facts.is_regular(rows[0])
     ]
-    return SeasonReport(teams=sorted(teams, key=lambda team: team.team_id), complete_games=complete_games)
+    return SeasonReport(teams=teams, complete_games=complete_games)
 
 
 def trends_report(facts: SeasonFacts) -> TrendsReport:

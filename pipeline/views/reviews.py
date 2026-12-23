@@ -2,13 +2,14 @@ from __future__ import annotations
 
 from collections import Counter
 
+from ..classify import BULK_BEHIND_OPENER, OPENER, STARTER_BULK, Overrides
 from ..contract import ReviewsReport, RoleDecision, StaffUse
 from ..schema import AppearanceRecord
 from .facts import SeasonFacts
 
 
 def reviews_report(
-    facts: SeasonFacts, overrides: dict[str, dict[str, str]], reviewed_through: str | None,
+    facts: SeasonFacts, overrides: Overrides, reviewed_through: str | None,
 ) -> ReviewsReport:
     """Every manual role decision, and the flagged outings still waiting for one.
 
@@ -35,10 +36,8 @@ def reviews_report(
     reasons = Counter(row.classification_reason for row in facts.regular)
     return ReviewsReport(
         reviewed_through=reviewed_through,
-        automatic_openers=reasons["relief-dominant opener"],
-        automatic_bulk=(
-            reasons["bulk behind relief-dominant opener"] + reasons["starter-identity bulk appearance"]
-        ),
+        automatic_openers=reasons[OPENER],
+        automatic_bulk=reasons[BULK_BEHIND_OPENER] + reasons[STARTER_BULK],
         decisions=[
             decision(row, overrides[key]["reason"])
             for row in newest_first

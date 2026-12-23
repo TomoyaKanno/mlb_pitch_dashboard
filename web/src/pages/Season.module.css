@@ -6,8 +6,8 @@
 .ranking .team { width: 230px; }
 .ranking .value { width: 92px; }
 .row { display: grid; grid-template-columns: 26px auto 1fr; align-items: center; gap: 10px; width: 100%; min-height: 32px; text-align: left; font-weight: 600; }
-.row:hover span { text-decoration: underline 1.5px; text-underline-offset: .18em; }
-.rank { color: var(--ink-2); font: 650 19px/1 var(--figures); text-decoration: none !important; }
+.row:hover span:last-child { text-decoration: underline 1.5px; text-underline-offset: .18em; }
+.rank { color: var(--ink-2); font: 650 19px/1 var(--figures); }
 .favorite .row { font-weight: 800; }
 .favorite .rank { color: var(--ink); }
 .bar { display: grid; grid-template-columns: 1fr 62px; align-items: center; gap: 10px; }

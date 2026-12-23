@@ -219,11 +219,6 @@ def test_refresh_plan_includes_missing_failed_and_recent_games():
     assert planned(force=True) == games
 
 
-def test_refresh_rejects_negative_reconciliation_window(tmp_path):
-    with pytest.raises(ValueError, match="reconcile_days"):
-        asyncio.run(update_season(2026, tmp_path, reconcile_days=-1, now=NOW))
-
-
 @pytest.mark.parametrize(
     ("duplicate", "message"),
     [

@@ -1,19 +1,16 @@
 from __future__ import annotations
 
 from dataclasses import fields
+from typing import Any
 
 from ..contract import (
     BullpenBoard, GamePitcher, GameSide, LastGame, LeagueRank, NextGame, PitcherTotals, RotationArm, Start, Starter,
     TeamReport,
 )
-from ..schema import AppearanceRecord, NextGameRecord
-from .facts import LINE_FIELDS, SeasonFacts, days_between, sum_line
+from ..schema import REGULAR_SEASON, AppearanceRecord, NextGameRecord
+from .facts import SeasonFacts, days_between, line
 
 RECENT_STARTS = 5
-
-
-def _line(row: AppearanceRecord) -> dict[str, int]:
-    return {name: getattr(row, name) for name in LINE_FIELDS}
 
 
 def starter(facts: SeasonFacts, pitcher_id: int, name: str, as_of_date: str) -> Starter:
@@ -24,20 +21,20 @@ def starter(facts: SeasonFacts, pitcher_id: int, name: str, as_of_date: str) -> 
     """
     rows = [row for row in facts.by_pitcher.get(pitcher_id, []) if row.game_date <= as_of_date]
     starts = [row for row in rows if row.official_started]
-    since = [row for row in rows if not starts or row.game_date > starts[-1].game_date]
-    relief = [row for row in since if not row.official_started] if starts else []
     return Starter(
         pitcher_id=pitcher_id,
         name=name,
         days_rest=max(0, days_between(starts[-1].game_date, as_of_date) - 1) if starts else None,
         recent_starts=[
             Start(
-                game_pk=row.game_pk, date=row.game_date, opponent_id=facts.opponent_id(row), **_line(row),
+                game_pk=row.game_pk, date=row.game_date, opponent_id=facts.opponent_id(row),
+                pitches=row.pitches, outs=row.outs,
             )
             for row in reversed(starts[-RECENT_STARTS:])
         ],
-        relief_since_start=relief[-1].game_date if relief else None,
-        relief_pitches_since_start=sum(row.pitches for row in relief),
+        relief_pitches_since_start=(
+            sum(row.pitches for row in rows if row.game_date > starts[-1].game_date) if starts else 0
+        ),
     )
 
 
@@ -55,12 +52,6 @@ def _rotation_arm(facts: SeasonFacts, pitcher_id: int, name: str, as_of_date: st
         pitches=list(pitches.values()),
         start_days=[index for index, day in enumerate(dates) if day in starts],
     )
-
-
-def _era(facts: SeasonFacts, pitcher_id: int) -> float | None:
-    rows = [row for row in facts.by_pitcher[pitcher_id] if facts.is_regular(row)]
-    outs = sum(row.outs for row in rows)
-    return round(27 * sum(row.earned_runs for row in rows) / outs, 2) if outs else None
 
 
 def _probable(facts: SeasonFacts, game: NextGameRecord | None) -> Starter | None:
@@ -100,18 +91,14 @@ def _last_game(facts: SeasonFacts, team_id: int) -> LastGame:
         away=GameSide(team_id=game.away_team_id, score=game.away_score),
         home=GameSide(team_id=game.home_team_id, score=game.home_score),
         pitchers=[
-            GamePitcher(
-                pitcher_id=row.pitcher_id, name=row.pitcher_name, started=row.official_started,
-                era=_era(facts, row.pitcher_id), **_line(row),
-            )
+            GamePitcher(pitcher_id=row.pitcher_id, name=row.pitcher_name, **line(row))
             for row in facts.by_game_team[(game.game_pk, team_id)]
         ],
     )
 
 
-def pitcher_totals(
-    facts: SeasonFacts, pitcher_id: int, rows: list[AppearanceRecord],
-) -> dict[str, int | str]:
+def pitcher_totals(facts: SeasonFacts, pitcher_id: int, rows: list[AppearanceRecord]) -> dict[str, Any]:
+    """The fields of a contract ``PitcherTotals``."""
     return {
         "pitcher_id": pitcher_id,
         "name": facts.pitcher_name(pitcher_id),
@@ -119,15 +106,18 @@ def pitcher_totals(
         "starts": sum(row.official_started for row in rows),
         "adjusted_sp": sum(row.pitches for row in rows if row.adjusted_role == "SP"),
         "adjusted_rp": sum(row.pitches for row in rows if row.adjusted_role == "RP"),
-        **sum_line(rows),
+        **{
+            name: sum(getattr(row, name) for row in rows)
+            for name in ("pitches", "strikes", "outs", "earned_runs", "walks", "strikeouts")
+        },
     }
 
 
-def record(facts: SeasonFacts, team_id: int) -> tuple[int, int]:
+def _record(facts: SeasonFacts, team_id: int) -> tuple[int, int]:
     """Regular-season wins and losses from final scores."""
     wins = losses = 0
     for game in facts.games.values():
-        if game.game_type != "R" or team_id not in (game.away_team_id, game.home_team_id):
+        if game.game_type != REGULAR_SEASON or team_id not in (game.away_team_id, game.home_team_id):
             continue
         margin = game.home_score - game.away_score
         if game.away_team_id == team_id:
@@ -141,13 +131,13 @@ def team_report(
     facts: SeasonFacts, team_id: int, board: BullpenBoard, ranks: dict[int, LeagueRank],
 ) -> TeamReport:
     as_of_date = facts.as_of_date(team_id)
-    wins, losses = record(facts, team_id)
+    wins, losses = _record(facts, team_id)
     by_pitcher: dict[int, list[AppearanceRecord]] = {}
     for row in facts.by_team[team_id]:
         if facts.is_regular(row):
             by_pitcher.setdefault(row.pitcher_id, []).append(row)
     staff = [
-        PitcherTotals(**pitcher_totals(facts, pitcher_id, rows))  # type: ignore[arg-type]
+        PitcherTotals(**pitcher_totals(facts, pitcher_id, rows))
         for pitcher_id, rows in by_pitcher.items()
     ]
     rotation = sorted(
@@ -159,8 +149,6 @@ def team_report(
     )
     upcoming = _next_game(facts, team_id)
     return TeamReport(
-        team_id=team_id,
-        as_of_date=as_of_date,
         wins=wins,
         losses=losses,
         last_game=_last_game(facts, team_id),

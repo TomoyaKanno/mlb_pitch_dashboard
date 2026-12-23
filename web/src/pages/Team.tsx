@@ -164,7 +164,7 @@ function StartBars({starter}: {starter: Starter}) {
 
 function rest(starter: Starter): string {
   if (starter.days_rest == null) return "First start of the season";
-  if (!starter.relief_since_start) return `${plural(starter.days_rest, "day")} of rest`;
+  if (!starter.relief_pitches_since_start) return `${plural(starter.days_rest, "day")} of rest`;
   return `Last started ${shortDate(starter.recent_starts[0]!.date)}, with ${plural(starter.relief_pitches_since_start, "relief pitch", "relief pitches")} since`;
 }
 

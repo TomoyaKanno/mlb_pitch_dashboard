@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from pipeline.check import check_persisted_snapshot
+from pipeline.check import load_checked_snapshot
 from pipeline.schema import Snapshot
 from pipeline.storage import write_snapshot
 from pipeline.validation import SnapshotValidationError
@@ -36,34 +36,22 @@ def refresh_metadata() -> dict:
 
 def test_check_reloads_and_verifies_written_snapshot(tmp_path):
     write_snapshot(valid_snapshot(), refresh_metadata(), tmp_path)
-    result = check_persisted_snapshot(tmp_path, 2026)
 
-    assert result["games"] == 1
-    assert result["appearances"] == 2
-    assert result["current_games"] == 1
+    assert load_checked_snapshot(tmp_path, 2026) == valid_snapshot()
 
 
 def test_check_requires_manifest(tmp_path):
     with pytest.raises(SnapshotValidationError, match="missing manifest"):
-        check_persisted_snapshot(tmp_path, 2026)
+        load_checked_snapshot(tmp_path, 2026)
 
 
 def test_check_rejects_content_changed_after_manifest_was_written(tmp_path):
     write_snapshot(valid_snapshot(), refresh_metadata(), tmp_path)
     appearances = tmp_path / "seasons/2026/appearances/2026-07.jsonl"
-    appearances.write_text(appearances.read_text() + "\n")
-
-    with pytest.raises(SnapshotValidationError, match="byte count mismatch"):
-        check_persisted_snapshot(tmp_path, 2026)
-
-
-def test_check_rejects_same_length_content_tampering(tmp_path):
-    write_snapshot(valid_snapshot(), refresh_metadata(), tmp_path)
-    appearances = tmp_path / "seasons/2026/appearances/2026-07.jsonl"
     appearances.write_text(appearances.read_text().replace("Pitcher 11", "Pitcher 12"))
 
     with pytest.raises(SnapshotValidationError, match="SHA-256 mismatch"):
-        check_persisted_snapshot(tmp_path, 2026)
+        load_checked_snapshot(tmp_path, 2026)
 
 
 @pytest.mark.parametrize(
@@ -78,7 +66,7 @@ def test_check_reports_missing_administrative_file_as_contract_failure(
     (tmp_path / "seasons/2026" / filename).unlink()
 
     with pytest.raises(SnapshotValidationError, match="manifest file set mismatch"):
-        check_persisted_snapshot(tmp_path, 2026)
+        load_checked_snapshot(tmp_path, 2026)
 
 
 def test_check_rejects_unexpected_partition(tmp_path):
@@ -87,7 +75,7 @@ def test_check_rejects_unexpected_partition(tmp_path):
     unexpected.write_text("")
 
     with pytest.raises(SnapshotValidationError, match="manifest file set mismatch"):
-        check_persisted_snapshot(tmp_path, 2026)
+        load_checked_snapshot(tmp_path, 2026)
 
 
 def test_check_rejects_invalid_manifest_json(tmp_path):
@@ -96,7 +84,7 @@ def test_check_rejects_invalid_manifest_json(tmp_path):
     manifest_path.write_text("{not-json")
 
     with pytest.raises(SnapshotValidationError, match="invalid manifest"):
-        check_persisted_snapshot(tmp_path, 2026)
+        load_checked_snapshot(tmp_path, 2026)
 
 
 @pytest.mark.parametrize(
@@ -104,7 +92,7 @@ def test_check_rejects_invalid_manifest_json(tmp_path):
     [
         ("schema_version", 999, "unsupported schema version"),
         ("season", 2025, "another season"),
-        ("files", [], "manifest files must be an object"),
+        ("files", {}, "manifest file set mismatch"),
     ],
 )
 def test_check_rejects_invalid_manifest_contract(tmp_path, field, value, message):
@@ -115,7 +103,7 @@ def test_check_rejects_invalid_manifest_contract(tmp_path, field, value, message
     manifest_path.write_text(json.dumps(manifest))
 
     with pytest.raises(SnapshotValidationError, match=message):
-        check_persisted_snapshot(tmp_path, 2026)
+        load_checked_snapshot(tmp_path, 2026)
 
 
 def test_check_rejects_manifest_coverage_drift(tmp_path):
@@ -126,4 +114,4 @@ def test_check_rejects_manifest_coverage_drift(tmp_path):
     manifest_path.write_text(json.dumps(manifest))
 
     with pytest.raises(SnapshotValidationError, match="manifest current_games"):
-        check_persisted_snapshot(tmp_path, 2026)
+        load_checked_snapshot(tmp_path, 2026)

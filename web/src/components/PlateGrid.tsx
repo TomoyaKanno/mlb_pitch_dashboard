@@ -14,14 +14,11 @@ export const RELIEF_OUTING: Scale = {steps: [10, 20, 30], unit: "pitches"};
 export const START: Scale = {steps: [75, 90, 100], unit: "pitches"};
 export const BULLPEN_DAY: Scale = {steps: [40, 70, 100], unit: "pitches"};
 
-export function tone(value: number, {steps}: Scale): 1 | 2 | 3 | 4 {
-  return (1 + steps.filter((step) => value >= step).length) as 1 | 2 | 3 | 4;
-}
-export const TONES = {1: css.t1, 2: css.t2, 3: css.t3, 4: css.t4};
+const TONES = [css.t1, css.t2, css.t3, css.t4];
 
 export function Plate({value, scale, started = false}: {value: number; scale: Scale; started?: boolean}) {
   return (
-    <span className={[css.plate, TONES[tone(value, scale)], started ? css.start : "", value >= 100 ? css.three : ""].filter(Boolean).join(" ")}>
+    <span className={[css.plate, TONES[scale.steps.filter((step) => value >= step).length], started ? css.start : "", value >= 100 ? css.three : ""].filter(Boolean).join(" ")}>
       {value}{started ? <span className="sr-only"> as the starter</span> : null}
     </span>
   );

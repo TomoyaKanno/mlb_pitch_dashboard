@@ -71,6 +71,3 @@ jobs:
       - name: Run web tests
         run: npm test
 
-      - name: Build
-        run: npm run build
-

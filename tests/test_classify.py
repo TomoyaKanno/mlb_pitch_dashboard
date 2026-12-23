@@ -3,30 +3,18 @@ from datetime import date, timedelta
 
 import pytest
 
-from pipeline.classify import Appearance, classify_appearances, load_role_overrides
+from pipeline.classify import classify_appearances, load_role_overrides
+from pipeline.schema import AppearanceRecord
+from tests import factories
+from tests.factories import game
 
 
 BASE = date(2026, 6, 1)
 
 
-def appearance(
-    game_pk: int,
-    day: int,
-    pitcher_id: int,
-    pitches: int,
-    started: bool,
-    order: int = 0,
-    team_id: int = 119,
-) -> Appearance:
-    return Appearance(
-        game_pk=game_pk,
-        game_date=BASE + timedelta(days=day),
-        team_id=team_id,
-        pitcher_id=pitcher_id,
-        pitches=pitches,
-        official_started=started,
-        appearance_order=order,
-    )
+def appearance(game_pk: int, day: int, pitcher_id: int, pitches: int, started: bool, order: int = 0) -> AppearanceRecord:
+    played = game(game_pk, (BASE + timedelta(days=day)).isoformat())
+    return factories.appearance(played, 119, pitcher_id, pitches, started=started, appearance_order=order)
 
 
 def role(result, row):
@@ -79,7 +67,7 @@ def test_third_pitcher_behind_opener_is_not_the_bulk_man():
 def test_manual_override_on_opener_does_not_cascade_to_follower():
     starter = appearance(180, 0, 140, 30, True, 0)
     bulk = appearance(180, 0, 141, 72, False, 1)
-    result = classify_appearances([starter, bulk], {"180:140": "RP"})
+    result = classify_appearances([starter, bulk], {"180:140": {"role": "RP", "reason": "opener"}})
     assert role(result, starter) == "RP"
     bulk_classification = result[(180, 119, 141)]
     assert bulk_classification.role == "RP"
@@ -104,7 +92,7 @@ def test_long_reliever_does_not_become_sp_by_length_alone():
 
 def test_manual_override_wins():
     row = appearance(40, 0, 50, 14, False)
-    result = classify_appearances([row], {"40:50": {"role": "SP", "note": "spot starter"}})
+    result = classify_appearances([row], {"40:50": {"role": "SP", "reason": "spot starter"}})
     assert role(result, row) == "SP"
 
 
@@ -164,15 +152,6 @@ def test_long_relief_review_boundary(pitches: int, needs_review: bool):
     assert classification.needs_review is needs_review
 
 
-def test_string_override_is_case_insensitive():
-    row = appearance(140, 0, 100, 14, False)
-
-    result = classify_appearances([row], {"140:100": "sp"})
-
-    assert role(result, row) == "SP"
-    assert result[(140, 119, 100)].reason == "manual override"
-
-
 def test_load_role_overrides_reads_the_requested_season(tmp_path):
     path = tmp_path / "role_overrides.json"
     path.write_text(json.dumps({
@@ -200,16 +179,6 @@ def test_load_role_overrides_reads_the_requested_season(tmp_path):
     assert unlisted.overrides == {} and unlisted.reviewed_through is None
 
 
-def test_load_role_overrides_handles_missing_and_empty_files(tmp_path):
-    missing = load_role_overrides(tmp_path / "absent.json", 2026)
-    assert missing.overrides == {} and missing.reviewed_through is None
-
-    empty_path = tmp_path / "empty.json"
-    empty_path.write_text("{}")
-    empty = load_role_overrides(empty_path, 2026)
-    assert empty.overrides == {} and empty.reviewed_through is None
-
-
 @pytest.mark.parametrize(
     ("payload", "message"),
     [
@@ -218,6 +187,7 @@ def test_load_role_overrides_handles_missing_and_empty_files(tmp_path):
             "top-level 'seasons'",
             id="misspelled-seasons-key",
         ),
+        pytest.param({}, "top-level 'seasons'", id="empty"),
         pytest.param(
             {"seasons": {"26": {"overrides": {}}}},
             "four-digit year",
