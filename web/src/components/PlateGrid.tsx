@@ -4,7 +4,7 @@ import css from "./PlateGrid.module.css";
 
 /**
  * Plate colors, from light work to heavy: a count takes the last step it
- * reaches. About one outing, start, or bullpen day in ten reaches the lamp.
+ * reaches. About one outing, start, or bullpen day in ten reaches purple.
  */
 export interface Scale {
   steps: readonly [number, number, number];

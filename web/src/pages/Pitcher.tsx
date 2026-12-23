@@ -177,7 +177,7 @@ export function PitcherPage({pitcherId}: {pitcherId: number}) {
       >
         {opening ? <SeasonCalendar outings={outings} first={opening} last={lastDay < seasonEnd ? lastDay : seasonEnd} /> : null}
         {regular.length ? (
-          <Plates spread items={[
+          <Plates items={[
             {label: "Pitches", value: integer.format(line.pitches)},
             {label: "Games", value: regular.length},
             {label: "Starts", value: starts},

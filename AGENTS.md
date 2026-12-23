@@ -58,7 +58,9 @@ Nightly refresh is dispatched by an approved systemd timer on the operator's ser
 - Design for a phone in the morning first, then widen for desktop. No table scrolls sideways: a phone drops columns instead.
 - Every page has one `Board`: its title, a sentence or two that answers the page's question, and the plates behind it. Everything else sits on the page below, without cards or boxes.
 - Say what was counted, in plain words. Never imply fatigue, readiness or availability. `lib/briefing.ts` writes the bullpen sentences and is tested.
-- Colors and typefaces are tokens in `web/src/styles/global.css`, for a light and a dark theme. Plates run from dark to bright purple with more work, and `--lamp` yellow is only for the heaviest. Their steps are set in `components/PlateGrid.tsx`.
+- Colors and typefaces are tokens in `web/src/styles/global.css`, each with a light and a dark value that follow the device. The site is neutral. `--mark` purple is its only accent and means "look here": the heaviest work, what is selected, or a favorite team. Do not add other colors or large purple areas.
+- Plates run through grays with more work, and purple is only for the heaviest. Their steps are set in `components/PlateGrid.tsx`.
+- Headings name what a section holds ("Last game", "Next game"). The sentence under it says what happened.
 - Styles are CSS Modules beside the component they belong to. `global.css` holds only tokens and element defaults.
 - `lib/workload.ts` holds the calculations done in the browser. Keep them pure and tested, and do everything else in `pipeline/views/`.
 

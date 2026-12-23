@@ -1,6 +1,6 @@
 import {Fragment, Suspense, useState} from "react";
 import type {ArmGroup, BullpenArm, Club, LastGame, RotationArm, Starter, TeamReport} from "../contract";
-import {Board, BoardSection, Plates} from "../components/Board";
+import {Board, BoardSection} from "../components/Board";
 import {ClubPicker} from "../components/ClubPicker";
 import {BullpenPair} from "../components/Matchup";
 import {PlateGrid, PlateLegend, RELIEF_OUTING, RowTag, START, type GridRow} from "../components/PlateGrid";
@@ -12,7 +12,7 @@ import {Empty, Logo, OutsideLink, Pair, PitcherLink, Portrait, Section, table, T
 import {bullpenBriefing} from "../lib/briefing";
 import {useClubs, useData, useMeta} from "../lib/data";
 import {
-  boxScoreUrl, fullDate, gamedayUrl, innings, integer, inWords, localTime, plural, roundName, shortDate, surnames,
+  boxScoreUrl, capitalize, fullDate, gamedayUrl, innings, integer, inWords, localTime, plural, roundName, shortDate, surnames,
 } from "../lib/format";
 import {useNow} from "../lib/now";
 import {pitcherHref, teamHref} from "../lib/route";
@@ -95,12 +95,18 @@ function LastGameSection({game, club}: {game: LastGame; club: Club}) {
   const clubs = useClubs();
   const pitches = game.pitchers.reduce((sum, row) => sum + row.pitches, 0);
   const sides = game.home.team_id === club.team_id ? [game.home, game.away] : [game.away, game.home];
-  const won = sides[0]!.score > sides[1]!.score;
+  const [mine, theirs] = sides.map((side) => side.score) as [number, number];
   const rival = clubs(sides[1]!.team_id)!;
+  const round = roundName(game.game_type);
   return (
     <Section
-      title={`${won ? "Beat" : "Lost to"} the ${rival.nickname}`}
-      note={`${[roundName(game.game_type), fullDate(game.date)].filter(Boolean).join(", ")}. ${integer.format(pitches)} pitches by ${inWords(game.pitchers.length)} ${game.pitchers.length === 1 ? "pitcher" : "pitchers"}.`}
+      title="Last game"
+      note={(
+        <>
+          The {club.nickname} {mine > theirs ? "beat" : "lost to"} the {rival.nickname} <span className={css.whole}>{Math.max(mine, theirs)}–{Math.min(mine, theirs)}</span> on {fullDate(game.date)}
+          {round ? `, in the ${round}` : ""}. {game.pitchers.length === 1 ? "One pitcher" : capitalize(`${inWords(game.pitchers.length)} pitchers`)} threw {integer.format(pitches)} pitches.
+        </>
+      )}
       aside={<OutsideLink href={boxScoreUrl(game.game_pk)}>Box score</OutsideLink>}
     >
       <div className={css.score}>
@@ -162,12 +168,12 @@ function rest(starter: Starter): string {
   return `${plural(starter.days_rest, "day")} of rest${relief}`;
 }
 
-function ProbableStarter({starter, team}: {starter: Starter | null; team: string}) {
+function ProbableStarter({starter, teamId, team}: {starter: Starter | null; teamId: number | undefined; team: string}) {
   return (
     <div className={css.starter}>
       {starter ? <Portrait pitcherId={starter.pitcher_id} width={58} /> : null}
       <div className={css.who}>
-        <p>{team}</p>
+        <p className={css.team}>{teamId ? <Logo teamId={teamId} size={22} /> : null}{team}</p>
         <strong>{starter ? <PitcherLink id={starter.pitcher_id}>{starter.name}</PitcherLink> : "Not announced"}</strong>
       </div>
       {starter ? <p className={css.rest}>{rest(starter)}</p> : null}
@@ -191,32 +197,34 @@ function NextGameSection({report, club}: {report: TeamReport; club: Club}) {
   const clock = gameClock(game.datetime, now);
   const rival = clubs(game.opponent_id);
   const rivalName = rival?.nickname ?? game.opponent_name;
+  const round = roundName(game.game_type);
   return (
     <Section
-      title={`${game.is_home ? "Home to" : "At"} the ${rivalName}`}
+      title="Next game"
       note={(
         <>
-          {[roundName(game.game_type), fullDate(game.date), localTime(game.datetime)].filter(Boolean).join(", ")}.
-          {game.is_rest_day ? ` No game ${fullDate(game.schedule_date)}.` : ""}
+          The {club.nickname} {game.is_home ? "host" : "visit"} the {rivalName} on {fullDate(game.date)} at {localTime(game.datetime)}
+          {round ? `, in the ${round}` : ""}.{game.is_rest_day ? ` They are off ${fullDate(game.schedule_date)}.` : ""}
           {clock === "upcoming" ? null : <span className={css.status}>{clock === "live" ? "Likely under way" : "Likely over"}</span>}
         </>
       )}
       aside={<OutsideLink href={gamedayUrl(game.game_pk)}>Gameday</OutsideLink>}
     >
       <div className={css.starters}>
-        <ProbableStarter starter={game.probable} team={club.nickname} />
-        <ProbableStarter starter={game.opponent_probable} team={rivalName} />
+        <h3>Starting pitchers</h3>
+        <ProbableStarter starter={game.probable} teamId={club.team_id} team={club.nickname} />
+        <ProbableStarter starter={game.opponent_probable} teamId={rival?.team_id} team={rivalName} />
       </div>
       {report.bullpen_rank && report.opponent_bullpen_rank ? (
         <div className={css.bullpens}>
-          <h3>Bullpens over three days</h3>
+          <h3>Bullpen pitches, last three days</h3>
           <BullpenPair
-            mine={{name: club.nickname, rank: report.bullpen_rank}}
-            theirs={{name: rivalName, rank: report.opponent_bullpen_rank}}
+            mine={{teamId: club.team_id, name: club.nickname, rank: report.bullpen_rank}}
+            theirs={{teamId: rival!.team_id, name: rivalName, rank: report.opponent_bullpen_rank}}
           />
         </div>
       ) : null}
-      {rival ? <a className={css.link} href={teamHref(rival.abbreviation)}>See the {rival.nickname} bullpen</a> : null}
+      {rival ? <a className={css.link} href={teamHref(rival.abbreviation)}>Open the {rival.nickname} page</a> : null}
     </Section>
   );
 }
@@ -241,7 +249,8 @@ export function TeamPage({abbreviation}: {abbreviation: string | null}) {
       <ClubPicker teamId={club.team_id} />
       <Board
         key={club.team_id} title={club.nickname}
-        aside={<Plates items={[{label: "Won", value: report.wins}, {label: "Lost", value: report.losses}]} />} asideWidth={112}
+        logo={<Logo teamId={club.team_id} size={100} />} asideWidth={146}
+        aside={<p className={css.record}><span className="sr-only">Record: </span>{report.wins}–{report.losses}</p>}
         say={<Briefing report={report} club={club} />}
       >
         <BullpenGrid report={report} />
