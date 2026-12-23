@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Any
 
-from ..contract import BullpenArm, BullpenBoard, BullpenLoad, BullpensReport, Glance, LeagueRank
+from ..contract import BullpenArm, BullpenBoard, BullpenLoad, BullpensReport, Glance, LeagueRank, UpcomingGame
 from ..schema import RosterPitcherRecord
 from .facts import SeasonFacts
 
@@ -121,10 +121,13 @@ def bullpens_report(facts: SeasonFacts, boards: dict[int, BullpenBoard]) -> Bull
                 games=board.games,
                 pitches=pitches,
                 glance=board.glance,
-                active_arms=sum(arm.group == "active" for arm in board.arms),
-                next_date=upcoming.game_date if upcoming else None,
-                next_opponent_id=upcoming.opponent_id if upcoming else None,
-                next_is_home=upcoming.is_home if upcoming else False,
+                next_game=UpcomingGame(
+                    game_pk=upcoming.game_pk,
+                    date=upcoming.game_date,
+                    datetime=upcoming.game_datetime,
+                    opponent_id=upcoming.opponent_id,
+                    is_home=upcoming.is_home,
+                ) if upcoming else None,
             )
         )
     return BullpensReport(teams=teams)
@@ -132,7 +135,7 @@ def bullpens_report(facts: SeasonFacts, boards: dict[int, BullpenBoard]) -> Bull
 
 def bullpen_ranks(report: BullpensReport) -> dict[int, LeagueRank]:
     """Where each playing team's last three days of relief stand in the league."""
-    loads = {team.team_id: sum(team.pitches[-RANK_DAYS:]) for team in report.teams if team.next_date}
+    loads = {team.team_id: sum(team.pitches[-RANK_DAYS:]) for team in report.teams if team.next_game}
     return {
         team_id: LeagueRank(
             pitches=load,

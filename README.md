@@ -10,8 +10,8 @@ It counts work. It does not measure fatigue or predict availability.
 
 | Page | What it answers |
 | --- | --- |
-| **Team** (`#/team/lad`) | Who pitched yesterday, who pitched two days in a row, and who hasn't pitched in three, then every arm's last 14 days and the rotation. Below that: the last game, who starts next, the workload trend against MLB, and each pitcher's season line. |
-| **Bullpens** (`#/bullpens`) | All 30 bullpens on one board: relief pitches by day, sorted by the last 3, 5 or 14 days or by rested arms. Also who has pitched on each team, and its next game. |
+| **Team** (`#/team/lad`) | Who pitched yesterday, who pitched two days in a row, and who hasn't pitched in three, then every arm's last 14 days and the rotation. Below that: the last game, who starts next, how the two bullpens compare, the workload trend against MLB, and each pitcher's season line. |
+| **Bullpens** (`#/bullpens`) | All 30 bullpens on one board: relief pitches by day, sorted by the last 3, 5 or 14 days or by rested arms. Also every upcoming game with its two bullpens side by side, and who has pitched on each team. |
 | **Season** (`#/season`) | How each team splits its pitches between starters and bullpen, then every staff ranked against the MLB average, with its trend. Also every complete game. |
 | **Pitchers** (`#/pitchers`) | Everyone who has thrown a pitch, searchable and sortable. Each pitcher has a page with a calendar of his season, every outing, and a comparison with his last three seasons. |
 | **Roles** (`#/roles`) | How openers and bulk pitchers are counted, every decision made by hand, and the outings still waiting for one. |

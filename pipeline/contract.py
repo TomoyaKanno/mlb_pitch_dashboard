@@ -200,11 +200,21 @@ class TeamReport:
     next_game: NextGame | None
     bullpen: BullpenBoard
     bullpen_rank: LeagueRank | None
+    opponent_bullpen_rank: LeagueRank | None
     rotation: list[RotationArm]
     staff: list[PitcherTotals]
 
 
 # --- bullpens.json -----------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UpcomingGame:
+    game_pk: int
+    date: str
+    datetime: str
+    opponent_id: int
+    is_home: bool
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -217,10 +227,7 @@ class BullpenLoad:
     games: list[int]
     pitches: list[int]
     glance: Glance
-    active_arms: int
-    next_date: str | None
-    next_opponent_id: int | None
-    next_is_home: bool
+    next_game: UpcomingGame | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

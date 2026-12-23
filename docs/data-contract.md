@@ -67,7 +67,7 @@ Keys are `game_pk:pitcher_id`. A malformed entry, or a key that matches no saved
 | --- | --- |
 | `meta.json` | Season, generation time, coverage, season dates, clubs and favorites, and whether MLB is serving player photos |
 | `teams/<abbr>.json` | Last and next game, 14-day bullpen and rotation boards, the bullpen's place among teams still playing, and season staff |
-| `bullpens.json` | Relief pitches and games by day for all 30 clubs |
+| `bullpens.json` | Relief pitches and games by day for all 30 clubs, and each one's next game |
 | `season.json`, `trends.json` | Team totals, complete games, and daily counts behind the trend charts |
 | `pitchers.json`, `pitchers/<id>.json` | Everyone's season line; one pitcher's outings and four-season comparison |
 | `reviews.json` | Role decisions and flagged outings |

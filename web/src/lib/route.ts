@@ -29,17 +29,31 @@ export function routeFile(route: Route): string | null {
 export const teamHref = (abbreviation: string) => `#/team/${abbreviation.toLowerCase()}`;
 export const pitcherHref = (pitcherId: number) => `#/pitchers/${pitcherId}`;
 
-/** Follow the address bar, keeping the current page visible while the next one loads. */
+/** Where the reader was on each page in this tab's history. */
+const places = new Map<string, number>();
+
+/**
+ * Follow the address bar, keeping the current page visible while the next one
+ * loads. A new page starts at its top; going back returns to the same place.
+ */
 export function useRoute(): {route: Route; pending: boolean} {
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
   const [pending, startTransition] = useTransition();
+  // Safari before 26.2 has no history keys, so there every page starts at its top.
+  const history: Navigation | undefined = window.navigation;
   useEffect(() => {
     const follow = () => startTransition(() => setRoute(parseRoute(window.location.hash)));
+    const leave = () => places.set(history!.currentEntry!.key, window.scrollY);
+    window.history.scrollRestoration = "manual"; // the browser would scroll before the page has loaded
     window.addEventListener("hashchange", follow);
-    return () => window.removeEventListener("hashchange", follow);
-  }, []);
+    history?.addEventListener("navigate", leave);
+    return () => {
+      window.removeEventListener("hashchange", follow);
+      history?.removeEventListener("navigate", leave);
+    };
+  }, [history]);
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [route]);
+    window.scrollTo(0, places.get(history?.currentEntry?.key ?? "") ?? 0);
+  }, [route, history]);
   return {route, pending};
 }

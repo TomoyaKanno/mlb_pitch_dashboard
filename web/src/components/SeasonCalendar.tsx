@@ -21,7 +21,10 @@ export function SeasonCalendar({outings, first, last}: {outings: readonly Outing
         <span />{Array.from({length: 31}, (_, index) => <b key={index}>{index + 1}</b>)}
       </div>
       {months.map((month) => (
-        <div key={month} className={css.month} role="group" aria-label={monthName(`${month}-01`)}>
+        <div
+          key={month} role="group" aria-label={monthName(`${month}-01`)}
+          className={`${css.month} ${`${month}-16` < first ? css.late : ""} ${`${month}-17` > last ? css.early : ""}`}
+        >
           <span>{monthName(`${month}-01`).slice(0, 3)}<i> 1</i></span>
           {Array.from({length: daysIn(month)}, (_, index) => {
             const date = `${month}-${String(index + 1).padStart(2, "0")}`;

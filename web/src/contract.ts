@@ -150,8 +150,17 @@ export interface TeamReport {
   next_game: NextGame | null;
   bullpen: BullpenBoard;
   bullpen_rank: LeagueRank | null;
+  opponent_bullpen_rank: LeagueRank | null;
   rotation: RotationArm[];
   staff: PitcherTotals[];
+}
+
+export interface UpcomingGame {
+  game_pk: number;
+  date: string;
+  datetime: string;
+  opponent_id: number;
+  is_home: boolean;
 }
 
 export interface BullpenLoad {
@@ -161,10 +170,7 @@ export interface BullpenLoad {
   games: number[];
   pitches: number[];
   glance: Glance;
-  active_arms: number;
-  next_date: string | null;
-  next_opponent_id: number | null;
-  next_is_home: boolean;
+  next_game: UpcomingGame | null;
 }
 
 export interface BullpensReport {
