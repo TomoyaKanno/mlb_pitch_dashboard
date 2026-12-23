@@ -113,6 +113,16 @@ try {
   problems.push(`failed download: ${error.message.split("\n")[0]}`);
 }
 
+// A replay link kept past Opening Day, when the replay is gone, opens the latest page.
+await page.route("**/data/replay/**", (route) => route.fulfill({status: 404}));
+await page.goto(`${origin}?replay#/season`);
+try {
+  await page.waitForURL(`${origin}#/season`, {timeout: 10_000});
+  await page.waitForSelector(row("ranking"), {timeout: 10_000});
+} catch (error) {
+  problems.push(`old replay link: ${error.message.split("\n")[0]}`);
+}
+
 await browser.close();
 await server.close();
 if (problems.length) {

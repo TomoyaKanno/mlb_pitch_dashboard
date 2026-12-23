@@ -9,6 +9,11 @@ const failed = new Set<string>();
 
 async function request(path: string): Promise<unknown> {
   const response = await fetch(`${import.meta.env.BASE_URL}data/${replaying ? "replay/" : ""}${path}?v=${__BUILD_ID__}`);
+  if (replaying && response.status === 404) {
+    // The replay goes away on Opening Day. An old link to it opens the latest page instead.
+    window.location.replace(`./${window.location.hash}`);
+    await new Promise(() => {}); // keep "Loading…" up until the browser leaves
+  }
   if (!response.ok) throw new Error(`${path} could not be loaded (${response.status}).`);
   return response.json();
 }
