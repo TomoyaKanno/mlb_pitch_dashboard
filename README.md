@@ -51,7 +51,7 @@ There is no server, database or browser request to MLB's data API. Team logos an
 
 ## Run it locally
 
-You need Python 3.12 and Node.js 22.
+You need Python 3.12 and Node.js 24.
 
 ```bash
 git worktree add ../mlb-data dashboard-data-v2

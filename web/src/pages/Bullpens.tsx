@@ -93,7 +93,7 @@ function Arms({teams}: {teams: readonly BullpenLoad[]}) {
           <li key={id}>
             <h3><a href={teamHref(club(id)!.abbreviation)}><Logo teamId={id} size={24} />{club(id)!.nickname}</a></h3>
             <dl>
-              <div><dt>{next ? `Pitched ${weekday(dates.at(-1)!)}` : "Pitched the last day"}</dt>{names(glance.last_day)}</div>
+              <div><dt>{next ? `Pitched ${weekday(dates.at(-1)!)}` : "On the last day"}</dt>{names(glance.last_day)}</div>
               <div><dt>Two days in a row</dt>{names(glance.back_to_back)}</div>
               <div><dt>Not in three days</dt>{names(glance.idle)}</div>
             </dl>
