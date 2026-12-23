@@ -53,9 +53,10 @@
 @container (max-width: 700px) {
   .plates div { min-width: 42px; padding: 5px 7px 3px; }
   .plates dd { font-size: 34px; }
-  .spread { grid-template-columns: repeat(3, 1fr); }
-  .spread:not(:has(:nth-child(5))) { grid-template-columns: repeat(2, 1fr); }
-  .spread :last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
+  /* Four plates make two rows of two. More make rows of three, and one left over fills its row. */
+  .spread { grid-template-columns: repeat(2, 1fr); }
+  .spread:has(> :nth-child(5)) { grid-template-columns: repeat(3, 1fr); }
+  .spread:has(> :nth-child(5)) > :last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
   .spread div { padding: 10px 4px 6px; }
   .spread dd { font-size: 40px; }
   .top { padding-bottom: 12px; }
