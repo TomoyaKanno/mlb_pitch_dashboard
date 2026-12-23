@@ -25,7 +25,7 @@ export function ClubPicker({teamId}: {teamId: number}) {
             </a>
           );
         })}
-        <button type="button" onClick={() => dialog.current!.showModal()}>All<span> teams</span></button>
+        <button type="button" onClick={() => dialog.current!.showModal()}><span>All<span className={css.rest}> teams</span></span></button>
       </nav>
       <dialog
         ref={dialog} className={css.dialog} aria-label="Choose a team"
