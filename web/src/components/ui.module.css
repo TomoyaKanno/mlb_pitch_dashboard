@@ -41,3 +41,4 @@
   .table thead th { font-size: 14px; }
   .table tbody th { font-size: 16.5px; }
 }
+@media (max-width: 350px) { .table :is(td, th) { padding-left: 4px; } }

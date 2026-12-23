@@ -111,11 +111,12 @@ function Shell() {
       <Header page={route.page} />
       <main className={`${css.main} ${pending ? css.pending : ""}`} aria-busy={pending}>
         <StatusNotices />
-        <LoadBoundary key={JSON.stringify(route)}>
-          <Suspense fallback={<p className={css.message}>Loading…</p>}>
+        {/* Outside the keyed boundary, so the current page stays up while the next one loads. */}
+        <Suspense fallback={<p className={css.message}>Loading…</p>}>
+          <LoadBoundary key={JSON.stringify(route)}>
             <Page route={route} />
-          </Suspense>
-        </LoadBoundary>
+          </LoadBoundary>
+        </Suspense>
         <Footer />
       </main>
     </MetaProvider>

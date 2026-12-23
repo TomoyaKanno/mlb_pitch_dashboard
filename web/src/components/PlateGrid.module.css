@@ -46,6 +46,7 @@
   .minor { display: none; }
   .grid thead :is(th, td) { font-size: 13px; }
   .grid tbody th { height: 30px; padding-right: 4px; font-size: 15.5px; }
+  .grid tbody .long { font: 600 17.5px/1.1 var(--figures); }
   .grid td { height: 30px; padding: 1px .5px; }
   .plate { height: 28px; }
   .three { font-size: 14px; letter-spacing: -.03em; }

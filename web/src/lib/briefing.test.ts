@@ -55,9 +55,9 @@ describe("bullpen briefing", () => {
 });
 
 describe("standing among teams", () => {
-  it("counts from the nearer end", () => {
+  it("counts from the bottom only near the bottom", () => {
     expect([1, 10, 16, 29, 30].map((rank) => standing(rank, 30))).toEqual([
-      "the most in baseball", "10th most in baseball", "15th fewest in baseball", "2nd fewest in baseball", "the fewest in baseball",
+      "the most in baseball", "10th most in baseball", "16th most in baseball", "2nd fewest in baseball", "the fewest in baseball",
     ]);
     expect(standing(2, 4)).toBe("2nd most of the four teams still playing");
   });

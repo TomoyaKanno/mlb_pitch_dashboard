@@ -18,13 +18,13 @@ const does = (names: readonly string[], one: string, many: string) => (names.len
 /** Position of a value among others, largest first; equal values share the better one. */
 export const rankIn = (values: readonly number[], value: number) => 1 + values.filter((other) => other > value).length;
 
-/** Where a value ranked from the top stands, counted from whichever end is nearer. */
+/** Where a value ranked from the top stands, counted from the bottom only when that is clearly nearer. */
 export function standing(rank: number, teams: number): string {
   const among = teams === 30 ? "in baseball" : `of the ${inWords(teams)} teams still playing`;
   const fromBottom = teams - rank + 1;
   if (rank === 1) return `the most ${among}`;
   if (fromBottom === 1) return `the fewest ${among}`;
-  return rank <= teams / 2 ? `${ordinal(rank)} most ${among}` : `${ordinal(fromBottom)} fewest ${among}`;
+  return rank <= teams * 0.6 ? `${ordinal(rank)} most ${among}` : `${ordinal(fromBottom)} fewest ${among}`;
 }
 
 /**

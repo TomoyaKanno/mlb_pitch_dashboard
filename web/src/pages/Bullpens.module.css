@@ -2,7 +2,8 @@
 .team { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .short { display: none; }
 .favorite { color: var(--lamp); }
-@media (max-width: 700px) {
+/* Follows the grid, which narrows with the board rather than the screen. */
+@container (max-width: 700px) {
   .long { display: none; }
   .short { display: inline; }
 }

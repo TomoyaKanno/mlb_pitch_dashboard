@@ -28,6 +28,8 @@ function Briefing({report, club}: {report: TeamReport; club: Club}) {
   ));
 }
 
+/** Letters that fit beside two weeks of plates on a phone. */
+const LONG_NAME = 9;
 const GROUPS: Record<ArmGroup, string | undefined> = {
   active: undefined, other: "Also pitched in relief", unavailable: "No longer active",
 };
@@ -36,7 +38,7 @@ function BullpenGrid({report}: {report: TeamReport}) {
   const {dates, games, arms} = report.bullpen;
   const short = surnames(arms.map((arm) => arm.name));
   const row = (arm: BullpenArm): GridRow => ({
-    key: arm.pitcher_id,
+    key: arm.pitcher_id, long: short.get(arm.name)!.length > LONG_NAME,
     head: (
       <>
         <PitcherLink id={arm.pitcher_id}>{short.get(arm.name)}</PitcherLink>
@@ -64,7 +66,7 @@ function RotationGrid({report}: {report: TeamReport}) {
   const {dates, games} = report.bullpen;
   const short = surnames(report.rotation.map((arm) => arm.name));
   const row = (arm: RotationArm): GridRow => ({
-    key: arm.pitcher_id,
+    key: arm.pitcher_id, long: short.get(arm.name)!.length > LONG_NAME,
     head: <PitcherLink id={arm.pitcher_id}>{short.get(arm.name)}</PitcherLink>,
     values: arm.pitches, starts: arm.start_days, games,
     totals: [

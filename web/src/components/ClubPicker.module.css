@@ -21,6 +21,8 @@
   .crowded :not([aria-current]) > abbr { display: inline; }
 }
 
+@media (max-width: 350px) { .row :is(a, button) { padding-inline: 7px; font-size: 15px; } }
+
 .dialog {
   width: min(860px, 100vw - 24px);
   max-height: min(760px, 100dvh - 24px);

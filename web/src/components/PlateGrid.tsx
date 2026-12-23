@@ -30,6 +30,8 @@ export function Plate({value, scale, started = false}: {value: number; scale: Sc
 export interface GridRow {
   key: number;
   head: ReactNode;
+  /** The heading needs narrower letters to fit on a phone. */
+  long?: boolean;
   /** Aligned with the grid's dates. */
   values: readonly number[];
   starts?: readonly number[];
@@ -84,7 +86,7 @@ export function PlateGrid({
             ) : null}
             {group.rows.map((row) => (
               <tr key={row.key} className={row.away ? css.away : undefined}>
-                <th scope="row"><div>{row.head}</div></th>
+                <th scope="row" className={row.long ? css.long : undefined}><div>{row.head}</div></th>
                 {dates.map((date, day) => {
                   const value = row.values[day]!;
                   return (
