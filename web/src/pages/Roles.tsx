@@ -4,7 +4,7 @@ import {Board, Plates} from "../components/Board";
 import {Relay} from "../components/Relay";
 import {Empty, Logo, MoreButton, Pair, PitcherLink, Section} from "../components/ui";
 import {useClubs, useData} from "../lib/data";
-import {boxScoreUrl, fullDate, integer, shortDate} from "../lib/format";
+import {boxScoreUrl, capitalize, fullDate, integer, shortDate} from "../lib/format";
 import css from "./Roles.module.css";
 
 const COLLAPSED = 8;
@@ -27,7 +27,7 @@ function Example() {
         <dt>Official</dt><dd>{strip(0)}</dd>
         <dt>By job</dt><dd>{strip(1)}</dd>
       </dl>
-      <p className={css.note}>An example game, with the starter in white. An opener throws 16 pitches, the next pitcher throws 74, and three relievers finish.</p>
+      <p className={css.note}>An example game, with the starter in purple. An opener throws 16 pitches, the next pitcher throws 74, and three relievers finish.</p>
     </>
   );
 }
@@ -36,7 +36,7 @@ function Example() {
 function explain({official_role: from, adjusted_role: to, reason}: RoleDecision): string {
   const job = {SP: "starter", RP: "reliever"};
   const why = reason.replace(/^\d{4}-\d{2}-\d{2} [A-Z]+: /, "");
-  return `${from === to ? "Stays" : "Counts as"} a ${job[to]}. ${why.charAt(0).toUpperCase()}${why.slice(1)}`;
+  return `${from === to ? "Stays" : "Counts as"} a ${job[to]}. ${capitalize(why)}`;
 }
 
 function Decisions({rows, pending = false}: {rows: readonly RoleDecision[]; pending?: boolean}) {
@@ -75,7 +75,7 @@ export function RolesPage() {
         say="MLB calls whoever throws the first pitch the starter. This site also counts pitches by the job each pitcher did, so a one-inning opener is bullpen work and the pitcher who covers the middle of the game is a starter."
       >
         <Example />
-        <Plates spread items={[
+        <Plates items={[
           {label: "Openers found", value: integer.format(report.automatic_openers)},
           {label: "Bulk pitchers found", value: integer.format(report.automatic_bulk)},
           {label: "Decided by hand", value: integer.format(report.decisions.length)},

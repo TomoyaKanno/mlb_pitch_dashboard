@@ -1,11 +1,13 @@
 .controls { margin: 20px 0 6px; }
 .team { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .short { display: none; }
-.favorite { color: var(--lamp); }
+.favorite { color: var(--mark); font-weight: 750; }
 /* Follows the grid, which narrows with the board rather than the screen. */
 @container (max-width: 700px) {
   .long { display: none; }
   .short { display: inline; }
+  .team { gap: 6px; }
+  .team img { width: 20px; height: 20px; }
 }
 
 /* Every team's arms, sorted into who pitched and who did not. */

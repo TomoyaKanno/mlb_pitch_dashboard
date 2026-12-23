@@ -56,7 +56,7 @@ function LeagueGrid({teams, order}: {teams: readonly BullpenLoad[]; order: Order
       head: (
         <a href={teamHref(abbreviation)} className={favorites.includes(team.team_id) ? css.favorite : undefined}>
           <span className={css.team}>
-            <span className={css.long}><Logo teamId={team.team_id} size={22} on="board" /></span>
+            <Logo teamId={team.team_id} size={22} />
             <span className={css.long}>{nickname}</span><span className={css.short}>{abbreviation}</span>
           </span>
         </a>

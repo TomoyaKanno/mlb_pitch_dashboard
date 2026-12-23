@@ -1,7 +1,7 @@
 import type {BullpenLoad, LeagueRank} from "../contract";
 import {standing} from "../lib/briefing";
 import {useClubs, useMeta} from "../lib/data";
-import {fullDate, localTime} from "../lib/format";
+import {capitalize, fullDate, localTime} from "../lib/format";
 import {teamHref} from "../lib/route";
 import {trailing} from "../lib/workload";
 import css from "./Matchup.module.css";
@@ -11,17 +11,23 @@ import {Logo} from "./ui";
 const FULL_BAR = 320;
 const share = (pitches: number) => Math.min(100, (pitches / FULL_BAR) * 100);
 
+interface Side {
+  teamId: number;
+  name: string;
+  rank: LeagueRank;
+}
+
 /** The two bullpens meeting next, by what each threw in the last three days. */
-export function BullpenPair({mine, theirs}: {mine: {name: string; rank: LeagueRank}; theirs: {name: string; rank: LeagueRank}}) {
+export function BullpenPair({mine, theirs}: {mine: Side; theirs: Side}) {
   return (
     <dl className={css.pair}>
-      {[mine, theirs].map(({name, rank}) => (
+      {[mine, theirs].map(({teamId, name, rank}) => (
         <div key={name} style={{display: "contents"}}>
-          <dt>{name}</dt>
+          <dt><Logo teamId={teamId} size={22} />{name}</dt>
           <dd>
             <span className={`${css.bar} ${rank === mine.rank ? css.mine : ""}`} style={{width: `${share(rank.pitches)}%`}} />
             <b>{rank.pitches}</b>
-            <small>{standing(rank).replace(/^./, (letter) => letter.toUpperCase())}</small>
+            <small>{capitalize(standing(rank))}</small>
           </dd>
         </div>
       ))}

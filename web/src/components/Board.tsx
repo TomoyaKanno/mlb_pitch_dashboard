@@ -1,10 +1,10 @@
 import type {CSSProperties, ReactNode} from "react";
 import css from "./Board.module.css";
 
-/** Number plates with their labels, such as wins and losses beside the title. */
-export function Plates({items, spread = false}: {items: readonly {label: string; value: ReactNode}[]; spread?: boolean}) {
+/** Number plates with their labels, such as a season's totals. */
+export function Plates({items}: {items: readonly {label: string; value: ReactNode}[]}) {
   return (
-    <dl className={`${css.plates} ${spread ? css.spread : ""}`}>
+    <dl className={css.plates}>
       {items.map((item) => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}
     </dl>
   );
@@ -22,12 +22,13 @@ function paintedWidth(title: string): number {
  * sentences that answer the page's question, then the numbers behind them.
  */
 export function Board({
-  title, kicker, aside, asideWidth = 0, say, children,
+  title, kicker, logo, aside, asideWidth = 0, say, children,
 }: {
   title: string;
   /** Smaller first line of the title, such as a given name. */
   kicker?: string;
-  /** Hung at the end of the title row, with the room it needs on a phone. */
+  logo?: ReactNode;
+  /** Shown at the end of the title row. `asideWidth` is what it and the logo need on a phone. */
   aside?: ReactNode;
   asideWidth?: number;
   say?: ReactNode;
@@ -39,6 +40,7 @@ export function Board({
       <title>{`${kicker ? `${kicker} ` : ""}${title} · MLB Pitch Workload`}</title>
       <div className={css.inner}>
         <div className={css.top}>
+          {logo ? <div className={css.logo}>{logo}</div> : null}
           <h1 className={`${css.title} ${/\p{M}/u.test(title.normalize("NFD")) ? css.accented : ""}`} style={style}>{kicker ? <small>{kicker} </small> : null}{title}</h1>
           {aside}
         </div>

@@ -10,12 +10,12 @@ const hideBroken = (event: {currentTarget: HTMLImageElement}) => {
   event.currentTarget.style.visibility = "hidden";
 };
 
-/** A club's cap logo, drawn for the board's dark paint or for the page. */
-export function Logo({teamId, size = 24, on = "page"}: {teamId: number; size?: number; on?: "page" | "board"}) {
+/** A club's cap logo, in the version MLB draws for the reader's light or dark theme. */
+export function Logo({teamId, size = 24}: {teamId: number; size?: number}) {
   const source = (surface: "dark" | "light") => `https://www.mlbstatic.com/team-logos/team-cap-on-${surface}/${teamId}.svg`;
   return (
     <picture>
-      <source srcSet={source("dark")} media={on === "board" ? "all" : "(prefers-color-scheme: dark)"} />
+      <source srcSet={source("dark")} media="(prefers-color-scheme: dark)" />
       <img className={css.logo} src={source("light")} alt="" width={size} height={size} loading="lazy" onError={hideBroken} />
     </picture>
   );

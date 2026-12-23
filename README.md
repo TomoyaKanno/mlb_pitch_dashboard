@@ -16,7 +16,7 @@ It counts work. It does not measure fatigue or predict availability.
 | **Pitchers** (`#/pitchers`) | Everyone who has thrown a pitch, searchable and sortable. Each pitcher has a page with a calendar of his season, every outing, and a comparison with his last three seasons. |
 | **Roles** (`#/roles`) | How openers and bulk pitchers are counted, every decision made by hand, and the outings still waiting for one. |
 
-Each page opens with a scoreboard: a sentence or two that answers its question, then the numbers behind it as plates that get brighter with more work. The brightest, yellow, marks roughly the heaviest tenth.
+Each page opens with a scoreboard: a sentence or two that answers its question, then the numbers behind it as plates. The plates are gray, and roughly the heaviest tenth are purple. The site follows your device's light or dark theme.
 
 Every page has its own link, so any of them can be bookmarked. The site opens on the first club in `favorite_team_ids`.
 

@@ -140,7 +140,7 @@ export function SeasonPage() {
     <>
       <Board title={`${season} season`} say={<Summary teams={teams} />}>
         <StaffScatter teams={teams} />
-        <Plates spread items={[
+        <Plates items={[
           {label: "Pitches", value: integer.format(sum(teams, "total"))},
           {label: "Per team game", value: decimal(sum(teams, "total") / sum(teams, "games"))},
           {label: "By starters", value: decimal(sum(teams, "adjusted_sp") / sum(teams, "games"))},

@@ -1,34 +1,35 @@
 @import "./fonts.css";
 
 /*
- * A hand-operated scoreboard, painted purple.
+ * A hand-operated scoreboard in plain paint, light by day and dark at night.
  *
- * Every page has one board: dark paint, number plates, and the answer to that
- * page's question. Everything below it is the plain page. Day and night are
- * the light and dark themes.
+ * Every page has one board: number plates and the answer to that page's
+ * question. Everything below it is the plain page. Purple is the only color,
+ * and it always means "look here": the heaviest work, or what is selected.
  */
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
+
+  --ink: light-dark(#1c1a21, #f1f0f4);
+  --ink-2: light-dark(#5f5b69, #aaa7b4);
+  --mark: light-dark(#65489c, #b79ee4);
+  --on-mark: light-dark(#ffffff, #1b1326);
 
   /* The page */
-  --page: #d9c8f3;
-  --page-deep: #cbb5ec;
-  --ink: #2b1145;
-  --ink-2: #573680;
-  --rule: #b498df;
-  --mark: #6a3aa6;
+  --page: light-dark(#f3f3f5, #121115);
+  --page-deep: light-dark(#e5e4e9, #25242a);
+  --rule: light-dark(#d6d4dc, #36343d);
+  --bar: light-dark(#b8b5c1, #635f6d);
 
-  /* The board */
-  --board: #2b1145;
-  --slot: #1f0a35;
-  --seam: #4a2a6c;
-  --chalk: #f7f1ff;
-  --chalk-2: #bda3e0;
-  --plate-1: #50307c;
-  --plate-2: #6b42a6;
-  --plate-3: #895acb;
-  --lamp: #ffe08a;
-  --lamp-ink: #2b1145;
+  /* The board and its plates, from light work to heavy; the heaviest is --mark. */
+  --board: light-dark(#ffffff, #1c1b20);
+  --slot: light-dark(#f1f0f4, #141318);
+  --seam: light-dark(#dcdae1, #36343d);
+  --plate-1: light-dark(#dfdde5, #33313a);
+  --plate-2: light-dark(#c8c5d1, #494652);
+  --plate-3: light-dark(#a9a3b8, #696475);
+
+  --notice: light-dark(#f4e3b2, #4b3d16);
 
   --display: "Big Shoulders", "Arial Narrow", sans-serif;
   --text: "Sofia Sans", system-ui, sans-serif;
@@ -36,20 +37,6 @@
 
   --gutter: clamp(14px, 2.4vw, 28px);
   --width: 1180px;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --page: #160724;
-    --page-deep: #220d38;
-    --ink: #f3eaff;
-    --ink-2: #bba2de;
-    --rule: #462a66;
-    --mark: #a87df0;
-    --board: #30154c;
-    --slot: #1d0a31;
-    --seam: #543178;
-  }
 }
 
 *, ::before, ::after { box-sizing: border-box; }
@@ -68,7 +55,7 @@ button, input, select { font: inherit; color: inherit; }
 button { padding: 0; border: 0; background: none; cursor: pointer; }
 a { color: inherit; text-decoration: underline 1.5px; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: .18em; }
 a:hover { text-decoration-color: currentColor; }
-:focus-visible { outline: 3px solid var(--lamp); outline-offset: 2px; box-shadow: 0 0 0 2px var(--board); }
+:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
 h1, h2, h3 { font-family: var(--display); font-weight: 800; line-height: .95; text-wrap: balance; }
 h2 { font-size: clamp(34px, 4.4vw, 46px); }
 h3 { font-size: 26px; }

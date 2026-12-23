@@ -41,6 +41,8 @@ export function plural(count: number, one: string, many = `${one}s`): string {
   return `${integer.format(count)} ${count === 1 ? one : many}`;
 }
 
+export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 const SMALL_NUMBERS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
 /** Counts below ten as words, for use in sentences. */
 export const inWords = (count: number) => SMALL_NUMBERS[count] ?? integer.format(count);

@@ -20,11 +20,12 @@ export function ClubPicker({teamId}: {teamId: number}) {
           const {abbreviation, nickname} = club(id)!;
           return (
             <a key={id} href={teamHref(abbreviation)} aria-current={current(id)}>
+              <Logo teamId={id} size={22} />
               <span className={css.long}>{nickname}</span><abbr title={nickname}>{abbreviation}</abbr>
             </a>
           );
         })}
-        <button type="button" onClick={() => dialog.current!.showModal()}>All<span className={css.long}> teams</span></button>
+        <button type="button" onClick={() => dialog.current!.showModal()}>All<span> teams</span></button>
       </nav>
       <dialog
         ref={dialog} className={css.dialog} aria-label="Choose a team"
@@ -43,7 +44,7 @@ export function ClubPicker({teamId}: {teamId: number}) {
                 {members.map((item) => (
                   <li key={item.team_id}>
                     <a href={teamHref(item.abbreviation)} aria-current={current(item.team_id)}>
-                      <Logo teamId={item.team_id} size={24} on="board" />{item.nickname}
+                      <Logo teamId={item.team_id} size={24} />{item.nickname}
                     </a>
                   </li>
                 ))}

@@ -2,9 +2,9 @@
 .example { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 8px 16px; margin-top: 24px; }
 .example dt { font-weight: 600; }
 .example ol { display: flex; gap: 4px; }
-.example li { display: grid; place-items: center; min-width: 26px; height: 46px; background: var(--plate-1); color: var(--chalk); font: 700 19px/1 var(--figures); }
-.example .starter { background: var(--chalk); color: var(--board); }
-.note { margin-top: 14px; color: var(--chalk-2); font-size: 16px; }
+.example li { display: grid; place-items: center; min-width: 26px; height: 46px; background: var(--plate-1); color: var(--ink); font: 700 19px/1 var(--figures); }
+.example .starter { background: var(--mark); color: var(--on-mark); }
+.note { margin-top: 14px; color: var(--ink-2); font-size: 16px; }
 
 .rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px clamp(24px, 4vw, 48px); }
 .rules h3 { margin-bottom: 8px; }
