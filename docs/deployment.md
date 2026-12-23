@@ -6,7 +6,7 @@ The site is static and hosted on GitHub Pages. `main` holds source, `dashboard-d
 
 | Workflow | Runs on | Does | Permission |
 | --- | --- | --- | --- |
-| `CI` | Pull requests, pushes to `main` | Python tests; web type check, tests and build | Read |
+| `CI` | Pull requests, pushes to `main` | Python tests; web type check and tests | Read |
 | `Refresh dashboard data` | Nightly dispatch, or by hand | Fetches from MLB and commits a validated snapshot. The only writer to the data branch. | Contents write |
 | `Build and deploy dashboard` | Every pull request, relevant pushes to `main`, successful refreshes, or by hand | Exports real data, builds, opens every page in a browser, then deploys | Read; Pages access only in the deploy job |
 
