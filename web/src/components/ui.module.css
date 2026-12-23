@@ -1,0 +1,43 @@
+.logo { flex: none; object-fit: contain; }
+.portrait { flex: none; background: var(--page-deep); object-fit: cover; }
+
+/* A page section below the board. Space and a heading separate them, not boxes. */
+.section { margin-top: clamp(46px, 6vw, 76px); }
+.pair .section { margin-top: 0; }
+.head { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8px 16px; margin-bottom: 16px; }
+.head h2 { grid-column: 1 / -1; }
+.note { max-width: 46em; color: var(--ink-2); text-wrap: pretty; }
+.outside { font-weight: 600; }
+.pair { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 48px clamp(28px, 5vw, 64px); margin-top: clamp(40px, 5vw, 60px); }
+@media (max-width: 860px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 4px 22px; font-weight: 550; }
+.tabs button { min-height: 36px; padding: 4px 0 5px; border-bottom: 3px solid transparent; opacity: .78; }
+.tabs button:hover { opacity: 1; border-color: color-mix(in srgb, currentColor 35%, transparent); }
+.tabs button[aria-pressed="true"] { border-color: currentColor; font-weight: 750; opacity: 1; }
+
+.more { min-height: 44px; margin-top: 10px; font-weight: 700; text-decoration: underline 1.5px; text-underline-offset: .2em; }
+.empty { padding: 26px 0; color: var(--ink-2); }
+
+/* Tables on the page. */
+.table :is(td, th) { padding: 9px 0 9px 12px; border-bottom: 1.5px solid var(--rule); text-align: right; }
+.table :is(td, th):first-child { padding-left: 0; text-align: left; }
+.table thead th { padding-top: 0; color: var(--ink-2); font-size: 15px; line-height: 1.15; vertical-align: bottom; }
+.table tbody td { font: 550 20px/1 var(--figures); }
+.table tbody th { font-weight: 600; }
+.table tbody th a { text-decoration-color: transparent; }
+.table tbody th a:hover { text-decoration-color: currentColor; }
+.table tbody .strong { font: 750 23px/1 var(--figures); }
+.table thead .strong { color: var(--ink); font-weight: 750; }
+.table thead button { font-weight: inherit; white-space: nowrap; }
+.table thead button:hover { text-decoration: underline; }
+.table thead [aria-sort] { color: var(--ink); font-weight: 750; }
+.table small { margin-left: 6px; color: var(--ink-2); font-size: 15px; }
+@media (max-width: 860px) { .table .wide { display: none; } }
+@media (max-width: 560px) {
+  .table .medium { display: none; }
+  .tabs { column-gap: 16px; }
+  .table :is(td, th) { padding: 8px 0 8px 8px; }
+  .table thead th { font-size: 14px; }
+  .table tbody th { font-size: 16.5px; }
+}

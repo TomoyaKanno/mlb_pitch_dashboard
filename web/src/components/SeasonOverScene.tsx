@@ -1,4 +1,5 @@
 import type {CSSProperties} from "react";
+import css from "./SeasonOverScene.module.css";
 
 export type SeasonOverPhase = "postseason" | "offseason";
 
@@ -44,13 +45,13 @@ function Bunting({cx}: {cx: number}) {
 
 function LightTower({x, lit}: {x: number; lit: boolean}) {
   return (
-    <g className="season-over-tower">
+    <g className={css.tower}>
       <rect x={x - 3} y={92} width={6} height={190} />
       <rect x={x - 20} y={70} width={40} height={24} rx={3} />
       {[0, 1].flatMap((row) => [0, 1, 2, 3].map((col) => (
         <circle
           key={`${row}-${col}`}
-          className={lit ? "season-over-bulb" : "season-over-bulb-off"}
+          className={lit ? css.bulb : css.bulbOff}
           cx={x - 13.5 + col * 9}
           cy={77 + row * 10}
           r={3}
@@ -94,7 +95,7 @@ function Baseball({cx, cy, r, id}: {cx: number; cy: number; r: number; id: strin
 
 function PostseasonArt() {
   return (
-    <svg className="season-over-art" viewBox="0 0 400 320" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <svg className={css.art} viewBox="0 0 400 320" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs>
         <linearGradient id="po-sky" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#100a2b" />
@@ -118,7 +119,7 @@ function PostseasonArt() {
       {STARS.map(([x, y, size, delay], index) => (
         <circle
           key={index}
-          className="season-over-star"
+          className={css.star}
           cx={x * 400}
           cy={20 + y * 170}
           r={0.6 + size * 1.1}
@@ -127,7 +128,7 @@ function PostseasonArt() {
       ))}
       <circle cx="200" cy="135" r="110" fill="url(#po-glow)" />
       <Baseball cx={200} cy={135} r={52} id="po-ball" />
-      <g className="season-over-beams">
+      <g className={css.beams}>
         <polygon points="26,82 66,82 262,300 138,300" fill="url(#po-beam)" />
         <polygon points="334,82 374,82 262,300 138,300" fill="url(#po-beam)" />
       </g>
@@ -145,7 +146,7 @@ function PostseasonArt() {
       {CONFETTI.map(([x, size, duration, delay], index) => (
         <rect
           key={index}
-          className="season-over-fall season-over-confetti"
+          className={`${css.fall} ${css.confetti}`}
           x={x * 400}
           y={-12}
           width={3 + size * 3}
@@ -165,12 +166,12 @@ function PostseasonArt() {
 function OffseasonArt() {
   const base = (x: number, y: number) => (
     <g key={`${x}-${y}`}>
-      <ellipse cx={x} cy={y + 1} rx={9} ry={3.6} className="season-over-drift" />
-      <rect x={x - 3} y={y - 4} width="6" height="6" className="season-over-base" transform={`rotate(45 ${x} ${y - 1})`} />
+      <ellipse cx={x} cy={y + 1} rx={9} ry={3.6} className={css.drift} />
+      <rect x={x - 3} y={y - 4} width="6" height="6" className={css.base} transform={`rotate(45 ${x} ${y - 1})`} />
     </g>
   );
   return (
-    <svg className="season-over-art" viewBox="0 0 400 320" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <svg className={css.art} viewBox="0 0 400 320" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs>
         <linearGradient id="off-sky" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" style={{stopColor: "var(--snow-sky-top)"}} />
@@ -178,18 +179,18 @@ function OffseasonArt() {
         </linearGradient>
       </defs>
       <rect width="400" height="320" fill="url(#off-sky)" />
-      <circle cx="318" cy="62" r="22" className="season-over-sun" />
-      <path d="M0 210Q60 196 120 204T250 200T400 206V240H0Z" className="season-over-wall" />
+      <circle cx="318" cy="62" r="22" className={css.sun} />
+      <path d="M0 210Q60 196 120 204T250 200T400 206V240H0Z" className={css.wall} />
       <LightTower x={46} lit={false} />
       <LightTower x={354} lit={false} />
-      <path d="M26 70h40v-3q-20-7-40 0Z" className="season-over-drift" />
-      <path d="M334 70h40v-3q-20-7-40 0Z" className="season-over-drift" />
-      <path d="M0 228Q200 212 400 228V320H0Z" className="season-over-ground" />
-      <polygon points="200,302 306,262 200,232 94,262" className="season-over-chalk" />
-      <ellipse cx="200" cy="262" rx="20" ry="6" className="season-over-drift" />
+      <path d="M26 70h40v-3q-20-7-40 0Z" className={css.drift} />
+      <path d="M334 70h40v-3q-20-7-40 0Z" className={css.drift} />
+      <path d="M0 228Q200 212 400 228V320H0Z" className={css.ground} />
+      <polygon points="200,302 306,262 200,232 94,262" className={css.chalk} />
+      <ellipse cx="200" cy="262" rx="20" ry="6" className={css.drift} />
       {([[306, 262], [200, 232], [94, 262], [200, 302]] as const).map(([x, y]) => base(x, y))}
       <Baseball cx={200} cy={170} r={46} id="off-ball" />
-      <g className="season-over-beanie">
+      <g>
         <path d="M163 140C160 88 240 88 237 140Z" fill="#6d28d9" />
         <rect x="158" y="131" width="84" height="16" rx="5" fill="#8b5cf6" />
         {Array.from({length: 13}, (_, index) => (
@@ -198,11 +199,11 @@ function OffseasonArt() {
         <circle cx="200" cy="90" r="12" fill="#f1edff" />
         <circle cx="196" cy="86" r="4.5" fill="#ffffff" />
       </g>
-      <path d="M112 232C142 206 168 199 200 200C232 199 258 206 288 232Z" className="season-over-ground" />
+      <path d="M112 232C142 206 168 199 200 200C232 199 258 206 288 232Z" className={css.ground} />
       {FLAKES.map(([x, size, duration, delay], index) => (
         <circle
           key={index}
-          className="season-over-fall season-over-flake"
+          className={`${css.fall} ${css.flake}`}
           cx={x * 400}
           cy={-8}
           r={0.9 + size * 1.9}
@@ -215,11 +216,11 @@ function OffseasonArt() {
 
 export function SeasonOverScene({phase}: {phase: SeasonOverPhase}) {
   return (
-    <div className={`season-over season-over-${phase}`}>
+    <div className={`${css.scene} ${css[phase]}`}>
       {phase === "postseason" ? <PostseasonArt /> : <OffseasonArt />}
-      <div className="season-over-copy">
+      <div className={css.copy}>
         <strong>Season's over!</strong>
-        <span className="season-over-caption">{CAPTIONS[phase]}</span>
+        <span className={css.caption}>{CAPTIONS[phase]}</span>
       </div>
     </div>
   );

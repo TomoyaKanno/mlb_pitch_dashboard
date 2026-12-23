@@ -1,0 +1,22 @@
+/* The same game counted two ways. */
+.example { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 8px 16px; margin-top: 24px; }
+.example dt { font-weight: 600; }
+.example ol { display: flex; gap: 4px; }
+.example li { display: grid; place-items: center; min-width: 26px; height: 46px; background: var(--plate-1); color: var(--chalk); font: 700 19px/1 var(--figures); }
+.example .starter { background: var(--chalk); color: var(--board); }
+.note { margin-top: 14px; color: var(--chalk-2); font-size: 16px; }
+
+.rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px clamp(24px, 4vw, 48px); }
+.rules h3 { margin-bottom: 8px; }
+.decisions li + li { border-top: 1.5px solid var(--rule); }
+.decisions > li { padding: 18px 0 22px; }
+.decisions > li:first-child { padding-top: 0; }
+.decisions header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 4px; }
+.decisions header strong { font: 750 24px/1.1 var(--display); }
+.decisions time { margin-left: auto; }
+.decisions p { margin-bottom: 12px; color: var(--ink-2); text-wrap: pretty; }
+@media (max-width: 860px) { .rules { grid-template-columns: 1fr; } }
+@media (max-width: 560px) {
+  .example { grid-template-columns: 1fr; gap: 4px; }
+  .example dd + dt { margin-top: 10px; }
+}

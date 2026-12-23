@@ -15,8 +15,9 @@ const calendar = (options: Intl.DateTimeFormatOptions) => {
   return (date: string) => formatter.format(new Date(`${date}T00:00:00Z`));
 };
 export const shortDate = calendar({month: "short", day: "numeric"});
-export const dayDate = calendar({weekday: "short", month: "short", day: "numeric"});
-export const longDate = calendar({month: "long", day: "numeric", year: "numeric"});
+export const monthName = calendar({month: "long"});
+export const weekday = calendar({weekday: "long"});
+export const fullDate = calendar({weekday: "long", month: "long", day: "numeric"});
 
 /** A scheduled start, in the reader's own time zone. */
 export function localTime(datetime: string): string {
@@ -34,8 +35,17 @@ export const pitchesPerInning = (line: Pick<Line, "pitches" | "outs">) => (
   line.outs ? decimal((3 * line.pitches) / line.outs) : "—"
 );
 
-export function plural(count: number, noun: string): string {
-  return `${integer.format(count)} ${noun}${count === 1 ? "" : "s"}`;
+export function plural(count: number, one: string, many = `${one}s`): string {
+  return `${integer.format(count)} ${count === 1 ? one : many}`;
+}
+
+const SMALL_NUMBERS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+/** Counts below ten as words, for use in sentences. */
+export const inWords = (count: number) => SMALL_NUMBERS[count] ?? integer.format(count);
+
+export function ordinal(value: number): string {
+  const suffix = value % 100 >= 11 && value % 100 <= 13 ? "th" : {1: "st", 2: "nd", 3: "rd"}[value % 10] ?? "th";
+  return `${value}${suffix}`;
 }
 
 /** The first word and any initial are the given name; surnames can be several words. */
@@ -44,12 +54,14 @@ export function splitName(fullName: string): {first: string; last: string} {
   return match ? {first: match[1]!, last: match[2]!} : {first: "", last: fullName.trim()};
 }
 
-export function shortName(fullName: string): string {
-  const {first, last} = splitName(fullName);
-  return first ? `${first[0]}. ${last}` : last;
+/** Surnames for a list of people, with an initial where two share one. */
+export function surnames(names: readonly string[]): Map<string, string> {
+  const people = [...new Set(names)].map((name) => ({name, ...splitName(name)}));
+  return new Map(people.map(({name, first, last}) => {
+    const shared = first && people.some((other) => other.name !== name && other.last === last);
+    return [name, shared ? `${first[0]}. ${last}` : last];
+  }));
 }
-
-export const lastNames = (names: readonly string[]) => names.map((name) => splitName(name).last).join(", ");
 
 const ROUNDS: Record<GameType, string | null> = {
   R: null, F: "Wild Card Series", D: "Division Series", L: "Championship Series", W: "World Series",

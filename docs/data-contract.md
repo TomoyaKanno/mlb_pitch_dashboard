@@ -65,9 +65,9 @@ Keys are `game_pk:pitcher_id`. A malformed entry, or a key that matches no saved
 
 | File | Contents |
 | --- | --- |
-| `meta.json` | Season, generation time, coverage, season dates, clubs and favorites |
-| `teams/<abbr>.json` | Last and next game, 14-day bullpen board, rotation and season staff |
-| `bullpens.json` | Relief pitches by day for all 30 clubs |
+| `meta.json` | Season, generation time, coverage, season dates, clubs and favorites, and whether MLB is serving player photos |
+| `teams/<abbr>.json` | Last and next game, 14-day bullpen and rotation boards, the bullpen's place among teams still playing, and season staff |
+| `bullpens.json` | Relief pitches and games by day for all 30 clubs |
 | `season.json`, `trends.json` | Team totals, complete games, and daily counts behind the trend charts |
 | `pitchers.json`, `pitchers/<id>.json` | Everyone's season line; one pitcher's outings and four-season comparison |
 | `reviews.json` | Role decisions and flagged outings |
@@ -90,7 +90,9 @@ python -m pipeline.contract > web/src/contract.ts
 - **Also pitched in relief** covers other active pitchers who relieved or opened in the window.
 - **No longer active** covers injured, optioned or departed arms, listed only for work inside the window. `Gone` means the pitcher is not on the club's 40-man roster.
 
-Counts include everything a listed arm threw for the club, starts included; an `S` marks a start. League bullpen totals use adjusted roles, so openers count and planned bulk pitchers do not.
+Counts include everything a listed arm threw for the club, starts included; a peg above the number marks a start. A day without a game has no slot. League bullpen totals use adjusted roles, so openers count and planned bulk pitchers do not.
+
+The **bullpen rank** compares three-day relief pitches among teams with a game ahead, most first; equal totals share the better place. The **rotation** lists active depth-chart starters with everything they threw in the window, for any club.
 
 ### Season numbers
 

@@ -3,7 +3,9 @@ import type {TrendsReport} from "../contract";
 import {useClubs, useData} from "../lib/data";
 import {decimal, percent, shortDate} from "../lib/format";
 import {dayToDate, TREND_DAYS, trendSeries, type Basis, type TrendMetric} from "../lib/workload";
-import {LineChart, monthTicks} from "./LineChart";
+import {ChartKeys, LineChart, monthTicks} from "./LineChart";
+import {Empty} from "./ui";
+import css from "./Trend.module.css";
 
 export const TREND_METRICS: readonly {value: TrendMetric; label: string}[] = [
   {value: "rp", label: "Bullpen"},
@@ -11,6 +13,12 @@ export const TREND_METRICS: readonly {value: TrendMetric; label: string}[] = [
   {value: "total", label: "All pitches"},
   {value: "share", label: "Bullpen share"},
 ];
+const SENTENCE: Record<TrendMetric, [subject: string, unit: string]> = {
+  rp: ["The bullpen has thrown", "pitches a game"],
+  sp: ["Starters have thrown", "pitches a game"],
+  total: ["The staff has thrown", "pitches a game"],
+  share: ["The bullpen has thrown", "of all pitches"],
+};
 
 /** A club's trailing workload against the same rate pooled across MLB. */
 export function Trend({teamId, metric, basis = "adjusted"}: {teamId: number; metric: TrendMetric; basis?: Basis}) {
@@ -21,16 +29,21 @@ export function Trend({teamId, metric, basis = "adjusted"}: {teamId: number; met
     trendSeries(report, report.teams, metric, basis),
   ], [report, teamId, metric, basis]);
   if (!team.length) {
-    return <p className="empty trend-pending">The trend starts {TREND_DAYS} days into the season.</p>;
+    return <div data-trend="pending"><Empty>The trend starts {TREND_DAYS} days into the season.</Empty></div>;
   }
   const format = metric === "share" ? percent : decimal;
-  const name = TREND_METRICS.find((item) => item.value === metric)!.label;
+  const latest = team.at(-1)!;
+  const average = league.findLast((point) => point.x <= latest.x)!;
+  const [subject, unit] = SENTENCE[metric];
   return (
-    <figure className="trend">
+    <figure data-trend="ready">
+      <figcaption className={css.caption}>
+        {subject} <strong>{format(latest.y)}</strong> {unit} over the 14 days to {shortDate(dayToDate(latest.x))}. The MLB average is {format(average.y)}.
+      </figcaption>
       <LineChart
-        label={`${club.name}: ${name}, trailing ${TREND_DAYS} days, compared with MLB`}
+        label={`${club.name}, trailing ${TREND_DAYS} days, compared with MLB: ${TREND_METRICS.find((item) => item.value === metric)!.label}`}
         lines={[
-          {name: club.abbreviation, points: team, style: "main"},
+          {name: club.nickname, points: team, style: "main"},
           {name: "MLB", points: league, style: "reference"},
         ]}
         xTicks={monthTicks(league[0]!.x, league.at(-1)!.x)}
@@ -42,13 +55,7 @@ export function Trend({teamId, metric, basis = "adjusted"}: {teamId: number; met
           </>
         )}
       />
-      <figcaption>
-        <span className="key main">{club.name}</span>
-        <span className="key reference">MLB</span>
-        <span>
-          {metric === "share" ? "Share of pitches thrown by the bullpen" : "Pitches per game"}, trailing {TREND_DAYS} days.
-        </span>
-      </figcaption>
+      <ChartKeys items={[{label: club.nickname, style: "main"}, {label: "MLB average", style: "reference"}]} />
     </figure>
   );
 }

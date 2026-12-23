@@ -5,7 +5,8 @@ import os
 import random
 import time
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Callable
+from typing import Any
+from collections.abc import Callable
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -88,7 +89,7 @@ class MLBClient:
             limits=httpx.Limits(max_connections=concurrency, max_keepalive_connections=concurrency),
         )
 
-    async def __aenter__(self) -> "MLBClient":
+    async def __aenter__(self) -> MLBClient:
         return self
 
     async def __aexit__(self, *_: object) -> None:

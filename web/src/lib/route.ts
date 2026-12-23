@@ -16,6 +16,16 @@ export function parseRoute(hash: string): Route {
   return {page: "team", club: page === "team" && detail ? detail : null};
 }
 
+/** The data a page opens with, so it can load alongside the app instead of after it. */
+export function routeFile(route: Route): string | null {
+  switch (route.page) {
+    case "team": return route.club ? `teams/${route.club}.json` : null; // the default team is in meta.json
+    case "pitcher": return `pitchers/${route.id}.json`;
+    case "roles": return "reviews.json";
+    default: return `${route.page}.json`;
+  }
+}
+
 export const teamHref = (abbreviation: string) => `#/team/${abbreviation.toLowerCase()}`;
 export const pitcherHref = (pitcherId: number) => `#/pitchers/${pitcherId}`;
 

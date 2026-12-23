@@ -1,0 +1,16 @@
+.chart { position: relative; }
+.chart svg { display: block; touch-action: pan-y; }
+.chart text { fill: var(--ink-2); font: 600 17px var(--figures); }
+.grid { stroke: var(--rule); stroke-width: 1.5; }
+.guide { stroke: var(--ink); stroke-width: 1.5; }
+.band { fill: var(--page-deep); }
+.line { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.main { stroke: var(--ink); stroke-width: 3; }
+.reference { stroke: var(--mark); stroke-width: 2.5; stroke-dasharray: 1 6; }
+.dot { fill: var(--ink); stroke: var(--page); stroke-width: 2; }
+.dot.reference { fill: var(--mark); stroke-dasharray: none; stroke: var(--page); }
+.tooltip { position: absolute; top: 6px; display: grid; gap: 2px; padding: 9px 12px; background: var(--board); color: var(--chalk); font-size: 15px; line-height: 1.3; font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
+.keys { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 8px; color: var(--ink-2); font-size: 15px; }
+.key::before { content: ""; display: inline-block; width: 22px; margin-right: 7px; border-top: 3.5px solid var(--ink); vertical-align: middle; }
+.keyReference::before { border-top: 3px dotted var(--mark); }
+.keyBand::before { height: 13px; border: 0; background: var(--page-deep); }

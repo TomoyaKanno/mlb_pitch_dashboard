@@ -1,81 +1,52 @@
-import {useId, type CSSProperties, type ReactNode} from "react";
-import type {Starter} from "../contract";
-import {useClubs} from "../lib/data";
-import {shortDate, shortName} from "../lib/format";
+import {useId, type ReactNode} from "react";
+import {useMeta} from "../lib/data";
 import {pitcherHref} from "../lib/route";
-import {heatShare} from "../lib/workload";
+import css from "./ui.module.css";
 
-/** Pitches in one relief outing that count as heavy, and in one bullpen's day. */
-export const HEAVY_OUTING = 25;
-export const HEAVY_BULLPEN_DAY = 90;
+/** Class names shared by every table on the page. */
+export const table = {base: css.table!, strong: css.strong!, wide: css.wide!, medium: css.medium!};
 
 const hideBroken = (event: {currentTarget: HTMLImageElement}) => {
   event.currentTarget.style.visibility = "hidden";
 };
 
-export function Logo({teamId, size = 24}: {teamId: number; size?: number}) {
+/** A club's cap logo, drawn for the board's dark paint or for the page. */
+export function Logo({teamId, size = 24, on = "page"}: {teamId: number; size?: number; on?: "page" | "board"}) {
+  const source = (surface: "dark" | "light") => `https://www.mlbstatic.com/team-logos/team-cap-on-${surface}/${teamId}.svg`;
   return (
-    <img
-      className="logo" src={`https://www.mlbstatic.com/team-logos/${teamId}.svg`} alt=""
-      width={size} height={size} loading="lazy" onError={hideBroken}
-    />
+    <picture>
+      <source srcSet={source("dark")} media={on === "board" ? "all" : "(prefers-color-scheme: dark)"} />
+      <img className={css.logo} src={source("light")} alt="" width={size} height={size} loading="lazy" onError={hideBroken} />
+    </picture>
   );
 }
 
-/** MLB's public headshot; its own placeholder covers missing photos. */
-export function Portrait({pitcherId, width = 36}: {pitcherId: number; width?: number}) {
+/** MLB's public headshot, left out while MLB publishes only placeholders. */
+export function Portrait({pitcherId, width}: {pitcherId: number; width: number}) {
+  const {portraits} = useMeta();
+  if (!portraits) return null;
   const height = Math.round(width * 1.32);
   return (
     <img
-      className="portrait" alt="" width={width} height={height} loading="lazy" onError={hideBroken}
+      className={css.portrait} alt="" width={width} height={height} loading="lazy" onError={hideBroken}
       src={`https://img.mlbstatic.com/mlb-photos/image/upload/w_${height * 2},d_people:generic:headshot:67:current.png,q_auto:best,f_auto/v1/people/${pitcherId}/headshot/67/current`}
     />
   );
 }
 
-export function PitcherLink({id, name}: {id: number; name: string}) {
-  return (
-    <a className="pitcher-link" href={pitcherHref(id)}>
-      <span className="name-full">{name}</span>
-      <span className="name-short" aria-hidden="true">{shortName(name)}</span>
-    </a>
-  );
+export function PitcherLink({id, children}: {id: number; children: ReactNode}) {
+  return <a href={pitcherHref(id)}>{children}</a>;
 }
 
-export function ClubTag({teamId, long = false}: {teamId: number; long?: boolean}) {
-  const club = useClubs()(teamId);
-  return (
-    <span className="club-tag" title={club?.name}>
-      <Logo teamId={teamId} size={20} />
-      {long ? <span className="club-long">{club?.name ?? "To be decided"}</span> : null}
-      <span className={long ? "club-short" : undefined}>{club?.abbreviation ?? "TBD"}</span>
-    </span>
-  );
-}
-
-/** "Sep 21", breaking after the month where a column is narrow. */
-export function DayHeading({date}: {date: string}) {
-  const [month, day] = shortDate(date).split(" ");
-  return <>{month} <span className="day">{day}</span></>;
-}
-
-export function Card({
-  title, note, aside, className = "", children,
-}: {
-  title: string;
-  note?: ReactNode;
-  aside?: ReactNode;
-  className?: string;
-  children: ReactNode;
+export function Section({title, note, aside, children}: {
+  title: ReactNode; note?: ReactNode; aside?: ReactNode; children?: ReactNode;
 }) {
   const id = useId();
   return (
-    <section className={`card ${className}`} aria-labelledby={id}>
-      <header className="card-header">
-        <div>
-          <h2 id={id}>{title}</h2>
-          {note ? <p className="note">{note}</p> : null}
-        </div>
+    <section className={css.section} aria-labelledby={id}>
+      <header className={css.head}>
+        <h2 id={id}>{title}</h2>
+        {note ? <p className={css.note}>{note}</p> : null}
         {aside}
       </header>
       {children}
@@ -83,29 +54,23 @@ export function Card({
   );
 }
 
-export function PageHeader({title, children, aside}: {title: string; children?: ReactNode; aside?: ReactNode}) {
-  return (
-    <header className="page-header">
-      <title>{`${title} · MLB Pitch Workload`}</title>
-      <div>
-        <h1>{title}</h1>
-        {children}
-      </div>
-      {aside}
-    </header>
-  );
+/** Two sections side by side where there is room. */
+export function Pair({children}: {children: ReactNode}) {
+  return <div className={css.pair}>{children}</div>;
 }
 
-export function Segmented<T extends string>({
-  label, options, value, onChange,
-}: {
+export function OutsideLink({href, children}: {href: string; children: ReactNode}) {
+  return <a className={css.outside} href={href} target="_blank" rel="noreferrer">{children}</a>;
+}
+
+export function Tabs<T extends string>({label, options, value, onChange}: {
   label: string;
   options: readonly {value: T; label: string}[];
   value: T;
   onChange: (value: T) => void;
 }) {
   return (
-    <div className="segmented" role="group" aria-label={label}>
+    <div className={css.tabs} role="group" aria-label={label}>
       {options.map((option) => (
         <button key={option.value} type="button" aria-pressed={option.value === value} onClick={() => onChange(option.value)}>
           {option.label}
@@ -115,33 +80,10 @@ export function Segmented<T extends string>({
   );
 }
 
-export function HeatCell({
-  pitches, heavy, label, started = false, className = "",
-}: {
-  pitches: number;
-  heavy: number;
-  label: string;
-  started?: boolean;
-  className?: string;
-}) {
-  const classes = ["heat", className, pitches ? "used" : "", pitches >= heavy ? "heavy" : ""].filter(Boolean).join(" ");
-  const style = pitches ? ({"--heat": `${heatShare(pitches, heavy)}%`} as CSSProperties) : undefined;
-  return (
-    <td className={classes} style={style} title={label} aria-label={label}>
-      {pitches || ""}{started ? <sup>S</sup> : null}
-    </td>
-  );
+export function MoreButton({onClick, children}: {onClick: () => void; children: ReactNode}) {
+  return <button type="button" className={css.more} onClick={onClick}>{children}</button>;
 }
 
-export function Tiles({items}: {items: readonly {label: string; value: ReactNode}[]}) {
-  return (
-    <dl className="tiles">
-      {items.map((item) => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}
-    </dl>
-  );
-}
-
-export function restLabel(starter: Pick<Starter, "days_rest">): string {
-  if (starter.days_rest == null) return "No starts yet";
-  return starter.days_rest === 1 ? "1 day rest" : `${starter.days_rest} days rest`;
+export function Empty({children}: {children: ReactNode}) {
+  return <p className={css.empty}>{children}</p>;
 }

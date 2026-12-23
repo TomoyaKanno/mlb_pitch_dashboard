@@ -1,0 +1,57 @@
+/* Days across, pitchers or teams down. The numerals are narrow enough that two
+   weeks fit on a phone without scrolling. */
+.grid { table-layout: fixed; font: 700 22px/1 var(--figures); }
+.name { width: 190px; }
+.total { width: 58px; }
+.grid thead :is(th, td) { padding: 0 0 6px; color: var(--chalk-2); font-size: 16px; font-weight: 600; line-height: 1.05; text-align: center; vertical-align: bottom; }
+.grid thead th > span { display: block; font-weight: 500; }
+.grid thead .total { color: var(--chalk); }
+.grid tbody th { height: 36px; padding: 0 8px 0 0; font: 550 18px/1.1 var(--text); }
+.grid tbody th > div { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.grid tbody th a { overflow: hidden; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.grid tbody th a:hover { text-decoration: underline; }
+.grid td { height: 36px; padding: 2px; font-variant-numeric: normal; text-align: center; }
+
+.slot { background: var(--slot) content-box; }
+.plate { display: grid; place-items: center; position: relative; height: 32px; color: #fff; }
+.t1 { background: var(--plate-1); }
+.t2 { background: var(--plate-2); }
+.t3 { background: var(--plate-3); }
+.t4 { background: var(--lamp); color: var(--lamp-ink); }
+/* The plates go up day by day, as they would on a real board. */
+.grid .plate { animation: hang .2s calc(var(--day) * 16ms) backwards ease-out; }
+@keyframes hang { from { transform: rotateX(-88deg); opacity: 0; } }
+/* A start: the plate hangs from a peg. */
+.start::before { content: ""; position: absolute; top: 3px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.start { padding-top: 5px; }
+.away .plate { background: none; box-shadow: inset 0 0 0 1.5px var(--seam); color: var(--chalk-2); }
+.away .t4 { box-shadow: inset 0 0 0 1.5px var(--lamp); color: var(--lamp); }
+
+.sum { font-size: 24px; }
+.grid thead .minor, .minor { color: var(--chalk-2); }
+.group th { height: auto; padding: 14px 0 5px; color: var(--chalk-2); font: 500 15px/1.2 var(--text); }
+.tag { flex: none; padding: 2px 5px 1px; background: var(--slot); color: var(--chalk-2); font: 600 14px/1 var(--figures); }
+
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 14px; color: var(--chalk-2); font-size: 15px; }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.legend i { width: 15px; height: 18px; position: relative; }
+.legend i.peg { background: var(--plate-1); }
+.legend i.peg::before { content: ""; position: absolute; top: 3px; left: 5px; width: 5px; height: 5px; border-radius: 50%; background: #fff; }
+
+@container (max-width: 700px) {
+  .grid { font-size: 16px; }
+  .name { width: 82px; }
+  .narrow .name { width: 46px; }
+  .total { width: 30px; }
+  .minor { display: none; }
+  .grid thead :is(th, td) { font-size: 13px; }
+  .grid tbody th { height: 30px; padding-right: 4px; font-size: 15.5px; }
+  .grid td { height: 30px; padding: 1px .5px; }
+  .plate { height: 28px; }
+  .three { font-size: 14px; letter-spacing: -.03em; }
+  .start { padding-top: 6px; }
+  .start::before { top: 2px; width: 4px; height: 4px; }
+  .sum { font-size: 19px; }
+  .tag { display: none; }
+  .legend { gap: 6px 12px; font-size: 14px; }
+}

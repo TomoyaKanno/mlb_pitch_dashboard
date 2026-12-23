@@ -1,0 +1,16 @@
+.wrap { margin-top: 22px; }
+.wrap svg { display: block; overflow: visible; }
+.wrap text { fill: var(--chalk-2); font: 600 16px var(--figures); }
+.frame { stroke: var(--seam); stroke-width: 2; fill: none; }
+.tie { stroke: var(--seam); stroke-width: 1.5; }
+.total { stroke: var(--seam); stroke-width: 1.5; stroke-dasharray: 2 6; stroke-linecap: round; }
+.club rect { fill: var(--plate-2); }
+.club { text-decoration: none; }
+.club text { fill: #fff; font: 700 17px var(--figures); text-anchor: middle; }
+.club:hover rect, .club:focus-visible rect { fill: var(--plate-3); }
+.club:focus-visible { outline: none; }
+.club:focus-visible rect { stroke: var(--lamp); stroke-width: 3; }
+.favorite rect { fill: var(--chalk) !important; }
+.favorite text { fill: var(--board); }
+.read { min-height: 1.5em; margin-top: 12px; color: var(--chalk-2); font-size: 16px; }
+.read strong { color: var(--chalk); }

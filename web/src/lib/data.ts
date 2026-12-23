@@ -11,18 +11,23 @@ async function request(path: string): Promise<unknown> {
 }
 
 /**
- * Read one data file, suspending until it arrives. Each file loads once per
- * visit. A failure is kept until `forgetFailures`, because React renders again
- * to report it and must not start a new request then.
+ * Start loading a data file, once per visit. A failure is kept until
+ * `forgetFailures`, because React renders again to report it and must not start
+ * a new request then.
  */
-export function useData<T>(path: string): T {
+export function load(path: string): Promise<unknown> {
   let pending = requests.get(path);
   if (!pending) {
     pending = request(path);
     pending.catch(() => failed.add(path));
     requests.set(path, pending);
   }
-  return use(pending) as T;
+  return pending;
+}
+
+/** Read one data file, suspending until it arrives. */
+export function useData<T>(path: string): T {
+  return use(load(path)) as T;
 }
 
 /** Let the next render request the failed files again. */
@@ -36,6 +41,12 @@ export const MetaProvider = MetaContext.Provider;
 
 export function useMeta(): Meta {
   return use(MetaContext)!;
+}
+
+/** Whether the regular season was over when the data was collected. */
+export function useSeasonFinished(): boolean {
+  const meta = useMeta();
+  return meta.generated_at.slice(0, 10) > meta.regular_season_end;
 }
 
 /** Look up clubs by MLB id. An undecided postseason opponent has no club. */

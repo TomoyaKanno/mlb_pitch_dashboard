@@ -1,6 +1,11 @@
 from __future__ import annotations
 
-from ..contract import BullpenBoard, GamePitcher, GameSide, LastGame, NextGame, PitcherTotals, Start, Starter, TeamReport
+from dataclasses import fields
+
+from ..contract import (
+    BullpenBoard, GamePitcher, GameSide, LastGame, LeagueRank, NextGame, PitcherTotals, RotationArm, Start, Starter,
+    TeamReport,
+)
 from ..schema import AppearanceRecord, NextGameRecord
 from .facts import LINE_FIELDS, SeasonFacts, days_between, sum_line
 
@@ -33,6 +38,22 @@ def starter(facts: SeasonFacts, pitcher_id: int, name: str, as_of_date: str) -> 
         ],
         relief_since_start=relief[-1].game_date if relief else None,
         relief_pitches_since_start=sum(row.pitches for row in relief),
+    )
+
+
+def _rotation_arm(facts: SeasonFacts, pitcher_id: int, name: str, as_of_date: str, dates: list[str]) -> RotationArm:
+    pitches = dict.fromkeys(dates, 0)
+    starts = set()
+    for row in facts.by_pitcher.get(pitcher_id, []):
+        if row.game_date in pitches:
+            pitches[row.game_date] += row.pitches
+            if row.official_started:
+                starts.add(row.game_date)
+    summary = starter(facts, pitcher_id, name, as_of_date)
+    return RotationArm(
+        **{item.name: getattr(summary, item.name) for item in fields(Starter)},
+        pitches=list(pitches.values()),
+        start_days=[index for index, day in enumerate(dates) if day in starts],
     )
 
 
@@ -116,7 +137,9 @@ def record(facts: SeasonFacts, team_id: int) -> tuple[int, int]:
     return wins, losses
 
 
-def team_report(facts: SeasonFacts, team_id: int, board: BullpenBoard) -> TeamReport:
+def team_report(
+    facts: SeasonFacts, team_id: int, board: BullpenBoard, bullpen_rank: LeagueRank | None = None,
+) -> TeamReport:
     as_of_date = facts.as_of_date(team_id)
     wins, losses = record(facts, team_id)
     by_pitcher: dict[int, list[AppearanceRecord]] = {}
@@ -142,6 +165,9 @@ def team_report(facts: SeasonFacts, team_id: int, board: BullpenBoard) -> TeamRe
         last_game=_last_game(facts, team_id),
         next_game=_next_game(facts, team_id),
         bullpen=board,
-        rotation=[starter(facts, row.pitcher_id, row.pitcher_name, as_of_date) for row in rotation],
+        bullpen_rank=bullpen_rank,
+        rotation=[
+            _rotation_arm(facts, row.pitcher_id, row.pitcher_name, as_of_date, board.dates) for row in rotation
+        ],
         staff=sorted(staff, key=lambda row: (-row.pitches, row.name)),
     )

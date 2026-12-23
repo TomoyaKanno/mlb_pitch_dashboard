@@ -6,7 +6,8 @@ import json
 from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
+from collections.abc import Callable
 
 from .classify import Appearance, Classification, classify_appearances, load_role_overrides
 from .mlb import MLBClient, eastern_today, fetch_game_batch

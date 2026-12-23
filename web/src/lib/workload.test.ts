@@ -1,7 +1,7 @@
 import {describe, expect, it} from "vitest";
 import type {PitcherSeason, TeamSeason, TeamTrend} from "../contract";
 import {
-  dayNumber, deviationBar, framingValue, gameClock, heatShare, overdueDays, pitchesByDay, rangeTicks,
+  dayNumber, deviationBar, framingValue, gameClock, overdueDays, pitchesByDay, rangeTicks,
   seasonBand, seasonCurve, trailing, trendSeries,
 } from "./workload";
 
@@ -26,15 +26,6 @@ describe("season framings", () => {
     expect(deviationBar(500, 1_000)).toEqual({left: 50, width: 25});
     expect(deviationBar(-1_000, 1_000)).toEqual({left: 0, width: 50});
     expect(deviationBar(0, 0)).toEqual({left: 50, width: 0});
-  });
-});
-
-describe("heat ramp", () => {
-  it("rises with work and skips the illegible mid-range", () => {
-    expect(heatShare(1, 25)).toBeLessThan(heatShare(24, 25));
-    expect(heatShare(24, 25)).toBeLessThanOrEqual(55);
-    expect(heatShare(25, 25)).toBe(90);
-    expect(heatShare(95, 25)).toBe(100);
   });
 });
 

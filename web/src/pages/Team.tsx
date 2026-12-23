@@ -1,142 +1,151 @@
-import {Suspense, useState} from "react";
-import type {LastGame, NextGame, Starter, TeamReport} from "../contract";
-import {BullpenBoard} from "../components/BullpenBoard";
+import {Fragment, Suspense, useState} from "react";
+import type {ArmGroup, BullpenArm, Club, LastGame, NextGame, RotationArm, Starter, TeamReport} from "../contract";
+import {Board, BoardSection, Plates} from "../components/Board";
+import {ClubPicker} from "../components/ClubPicker";
+import {PlateGrid, PlateLegend, RELIEF_OUTING, RowTag, START, type GridRow} from "../components/PlateGrid";
+import {Relay} from "../components/Relay";
+import {SeasonOverScene} from "../components/SeasonOverScene";
 import {StaffTable} from "../components/StaffTable";
 import {Trend, TREND_METRICS} from "../components/Trend";
-import {Card, Logo, PageHeader, PitcherLink, Portrait, restLabel, Segmented} from "../components/ui";
+import {Empty, Logo, OutsideLink, Pair, PitcherLink, Portrait, Section, table, Tabs} from "../components/ui";
+import {bullpenBriefing} from "../lib/briefing";
 import {useClubs, useData, useMeta} from "../lib/data";
 import {
-  boxScoreUrl, dayDate, gamedayUrl, innings, integer, lastNames, localTime, plural, roundName, shortDate,
+  boxScoreUrl, fullDate, gamedayUrl, innings, integer, inWords, localTime, plural, roundName, shortDate, surnames,
 } from "../lib/format";
 import {useNow} from "../lib/now";
-import {teamHref} from "../lib/route";
-import {gameClock, type TrendMetric} from "../lib/workload";
-import {SeasonOverScene} from "../SeasonOverScene";
+import {pitcherHref, teamHref} from "../lib/route";
+import {gameClock, mean, trailing, type TrendMetric} from "../lib/workload";
+import css from "./Team.module.css";
 
-function TeamPicker({teamId}: {teamId: number}) {
-  const {clubs, favorite_team_ids: favorites} = useMeta();
-  const club = useClubs();
+function Briefing({report, club}: {report: TeamReport; club: Club}) {
+  const ids = new Map(report.bullpen.arms.map((arm) => [arm.name, arm.pitcher_id]));
+  const short = surnames(report.bullpen.arms.map((arm) => arm.name));
+  return bullpenBriefing(report, club.nickname).map((piece, index) => (
+    typeof piece === "string"
+      ? <Fragment key={index}>{piece}</Fragment>
+      : <a key={index} href={pitcherHref(ids.get(piece.person)!)}>{short.get(piece.person)}</a>
+  ));
+}
+
+const GROUPS: Record<ArmGroup, string | undefined> = {
+  active: undefined, other: "Also pitched in relief", unavailable: "No longer active",
+};
+
+function BullpenGrid({report}: {report: TeamReport}) {
+  const {dates, games, arms} = report.bullpen;
+  const short = surnames(arms.map((arm) => arm.name));
+  const row = (arm: BullpenArm): GridRow => ({
+    key: arm.pitcher_id,
+    head: (
+      <>
+        <PitcherLink id={arm.pitcher_id}>{short.get(arm.name)}</PitcherLink>
+        {arm.closer ? <RowTag title="Depth-chart closer">Closer</RowTag> : null}
+        {arm.badge && arm.group !== "unavailable" ? <RowTag title={arm.badge_description ?? undefined}>{arm.badge}</RowTag> : null}
+      </>
+    ),
+    values: arm.pitches, starts: arm.start_days, games, away: arm.group === "unavailable",
+    totals: [3, 5, 14].map((days) => trailing(arm.pitches, days)),
+  });
   return (
-    <div className="team-picker">
-      {favorites.map((id) => (
-        <a key={id} href={teamHref(club(id)!.abbreviation)} aria-current={id === teamId ? "page" : undefined} aria-label={club(id)!.name}>
-          {club(id)!.abbreviation}
-        </a>
-      ))}
-      <select
-        aria-label="Choose a team"
-        value={favorites.includes(teamId) ? "" : club(teamId)!.abbreviation}
-        onChange={(event) => { window.location.hash = teamHref(event.target.value); }}
-      >
-        <option value="" disabled>All teams</option>
-        {clubs.map((item) => <option key={item.team_id} value={item.abbreviation}>{item.name}</option>)}
-      </select>
-    </div>
+    <BoardSection>
+      <PlateGrid
+        label="Pitches by each reliever on each of the last 14 days" dates={dates} totals={["3 day", "5 day", "14 day"]} scale={RELIEF_OUTING}
+        groups={(["active", "other", "unavailable"] as const).map((group) => ({
+          title: GROUPS[group], rows: arms.filter((arm) => arm.group === group).map(row),
+        }))}
+      />
+      <PlateLegend scale={RELIEF_OUTING} starts={arms.some((arm) => arm.start_days.length)} />
+    </BoardSection>
   );
 }
 
-function Glance({report}: {report: TeamReport}) {
-  const {glance, dates} = report.bullpen;
-  const rows = [
-    {label: `Threw ${shortDate(dates.at(-1)!)}`, names: glance.last_day},
-    {label: "Threw both of the last 2 days", names: glance.back_to_back},
-    {label: "No pitches in 3 days", names: glance.idle},
-  ];
+function RotationGrid({report}: {report: TeamReport}) {
+  const {dates, games} = report.bullpen;
+  const short = surnames(report.rotation.map((arm) => arm.name));
+  const row = (arm: RotationArm): GridRow => ({
+    key: arm.pitcher_id,
+    head: <PitcherLink id={arm.pitcher_id}>{short.get(arm.name)}</PitcherLink>,
+    values: arm.pitches, starts: arm.start_days, games,
+    totals: [
+      arm.days_rest ?? "–",
+      arm.recent_starts.length ? Math.round(mean(arm.recent_starts.map((start) => start.pitches))) : "–",
+      trailing(arm.pitches, 14),
+    ],
+  });
   return (
-    <dl className="glance">
-      {rows.map((row) => (
-        <div key={row.label}>
-          <dt>{row.label}</dt>
-          <dd>
-            {row.names.length ? <><strong>{row.names.length}</strong> {lastNames(row.names)}</> : "Nobody"}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <BoardSection title="Rotation">
+      {report.rotation.length ? (
+        <>
+          <PlateGrid
+            label="Pitches by each active starter on each of the last 14 days, with his full days of rest and average over recent starts"
+            dates={dates} totals={["Rest", "Avg.", "14 day"]} scale={START} groups={[{rows: report.rotation.map(row)}]}
+          />
+          <PlateLegend scale={START} />
+        </>
+      ) : <p>MLB lists no active starters for this team.</p>}
+    </BoardSection>
   );
 }
 
-function LastGameCard({game, teamId}: {game: LastGame; teamId: number}) {
-  const club = useClubs();
+function LastGameSection({game, club}: {game: LastGame; club: Club}) {
+  const clubs = useClubs();
   const pitches = game.pitchers.reduce((sum, row) => sum + row.pitches, 0);
-  const side = (score: number, id: number, won: boolean) => (
-    <div className={won ? "won" : undefined}>
-      <Logo teamId={id} size={32} />
-      <a href={teamHref(club(id)!.abbreviation)}>{club(id)!.name}</a>
-      <strong>{score}</strong>
-    </div>
-  );
+  const sides = game.home.team_id === club.team_id ? [game.home, game.away] : [game.away, game.home];
+  const won = sides[0]!.score > sides[1]!.score;
+  const rival = clubs(sides[1]!.team_id)!;
   return (
-    <Card
-      title="Last game"
-      note={[roundName(game.game_type), dayDate(game.date)].filter(Boolean).join(" · ")}
-      aside={<a className="button" href={boxScoreUrl(game.game_pk)} target="_blank" rel="noreferrer">Box score</a>}
+    <Section
+      title={`${won ? "Beat" : "Lost to"} the ${rival.nickname}`}
+      note={`${[roundName(game.game_type), fullDate(game.date)].filter(Boolean).join(", ")}. ${integer.format(pitches)} pitches by ${inWords(game.pitchers.length)} ${game.pitchers.length === 1 ? "pitcher" : "pitchers"}.`}
+      aside={<OutsideLink href={boxScoreUrl(game.game_pk)}>Box score</OutsideLink>}
     >
-      <div className="score">
-        {side(game.away.score, game.away.team_id, game.away.score > game.home.score)}
-        {side(game.home.score, game.home.team_id, game.home.score > game.away.score)}
+      <div className={css.score}>
+        {sides.map((side) => {
+          const lost = side.score < Math.max(...sides.map((other) => other.score)) ? css.lost : undefined;
+          return (
+            <Fragment key={side.team_id}>
+              <Logo teamId={side.team_id} size={36} />
+              <a href={teamHref(clubs(side.team_id)!.abbreviation)}>{clubs(side.team_id)!.nickname}</a>
+              <b className={lost}>{side.score}</b>
+            </Fragment>
+          );
+        })}
       </div>
-      <table className="lines">
-        <caption>
-          {club(teamId)!.name}: {integer.format(pitches)} pitches by {plural(game.pitchers.length, "pitcher")}
-        </caption>
+      <Relay staff={game.pitchers} />
+      <table className={table.base} style={{marginTop: 18}} data-table="last-game">
         <thead>
           <tr>
             <th scope="col">Pitcher</th><th scope="col">IP</th><th scope="col">H</th><th scope="col">R</th>
-            <th scope="col">BB</th><th scope="col">K</th><th scope="col">HR</th>
-            <th scope="col">Pitches</th><th scope="col" className="wide">Strikes</th><th scope="col" className="wide">ERA</th>
+            <th scope="col">BB</th><th scope="col">K</th><th scope="col" className={table.medium}>HR</th>
+            <th scope="col" className={table.strong}>Pitches</th>
           </tr>
         </thead>
         <tbody>
           {game.pitchers.map((row) => (
             <tr key={row.pitcher_id}>
-              <th scope="row"><PitcherLink id={row.pitcher_id} name={row.name} />{row.started ? <small>SP</small> : null}</th>
-              <td>{innings(row.outs)}</td><td>{row.hits}</td><td>{row.runs}</td>
-              <td>{row.walks}</td><td>{row.strikeouts}</td><td>{row.home_runs}</td>
-              <td className="key-value">{row.pitches}</td><td className="wide">{row.strikes}</td>
-              <td className="wide">{row.era?.toFixed(2) ?? "—"}</td>
+              <th scope="row"><PitcherLink id={row.pitcher_id}>{row.name}</PitcherLink></th>
+              <td>{innings(row.outs)}</td><td>{row.hits}</td><td>{row.runs}</td><td>{row.walks}</td>
+              <td>{row.strikeouts}</td><td className={table.medium}>{row.home_runs}</td><td className={table.strong}>{row.pitches}</td>
             </tr>
           ))}
         </tbody>
       </table>
-    </Card>
+    </Section>
   );
 }
 
-function ProbableStarter({starter, teamId}: {starter: Starter | null; teamId: number}) {
-  const club = useClubs();
-  if (!starter) {
-    return (
-      <div className="probable">
-        <Logo teamId={teamId} size={36} />
-        <div><p className="note">{club(teamId)?.name ?? "Opponent"}</p><strong>Starter not announced</strong></div>
-      </div>
-    );
-  }
-  return (
-    <div className="probable">
-      <Portrait pitcherId={starter.pitcher_id} width={48} />
-      <div>
-        <p className="note">{club(teamId)?.name ?? "Opponent"}</p>
-        <strong><PitcherLink id={starter.pitcher_id} name={starter.name} /></strong>
-        <p>{restLabel(starter)}</p>
-      </div>
-      <StartBars starter={starter} />
-    </div>
-  );
-}
+const TALLEST_START = 110;
 
-/** Pitch counts of the most recent starts, oldest first. */
 function StartBars({starter}: {starter: Starter}) {
-  const club = useClubs();
+  const clubs = useClubs();
   const starts = starter.recent_starts.toReversed();
-  if (!starts.length) return null;
   return (
-    <ol className="start-bars" aria-label={`${starter.name}, pitches in recent starts`}>
+    <ol className={css.starts} aria-label="Pitches in his last starts">
       {starts.map((start, index) => (
-        <li key={start.game_pk} title={`${shortDate(start.date)} against ${club(start.opponent_id)?.name}: ${innings(start.outs)} innings`}>
-          <span>{start.pitches}</span>
-          <i style={{height: `${Math.max(6, (Math.min(start.pitches, 110) / 110) * 40)}px`}} />
+        <li key={start.game_pk} title={`${fullDate(start.date)} against the ${clubs(start.opponent_id)?.nickname}: ${innings(start.outs)} innings`}>
+          <b>{start.pitches}</b>
+          <i style={{height: Math.max(3, (Math.min(start.pitches, TALLEST_START) / TALLEST_START) * 48)}} />
           <small>{shortDate(start.date).slice(starts[index - 1]?.date.slice(0, 7) === start.date.slice(0, 7) ? 4 : 0)}</small>
         </li>
       ))}
@@ -144,77 +153,68 @@ function StartBars({starter}: {starter: Starter}) {
   );
 }
 
-function NextGameCard({game, teamId}: {game: NextGame | null; teamId: number}) {
+function rest(starter: Starter): string {
+  const relief = starter.relief_since_start ? `, with ${plural(starter.relief_pitches_since_start, "relief pitch", "relief pitches")} since` : "";
+  if (starter.days_rest == null) return "First start of the season";
+  return `${plural(starter.days_rest, "day")} of rest${relief}`;
+}
+
+function ProbableStarter({starter, team}: {starter: Starter | null; team: string}) {
+  return (
+    <div className={css.starter}>
+      {starter ? <Portrait pitcherId={starter.pitcher_id} width={58} /> : null}
+      <div className={css.who}>
+        <p>{team}</p>
+        <strong>{starter ? <PitcherLink id={starter.pitcher_id}>{starter.name}</PitcherLink> : "Not announced"}</strong>
+      </div>
+      {starter ? <p className={css.rest}>{rest(starter)}</p> : null}
+      {starter?.recent_starts.length ? <StartBars starter={starter} /> : null}
+    </div>
+  );
+}
+
+function NextGameSection({game, club}: {game: NextGame | null; club: Club}) {
   const {postseason_end: seasonEnd} = useMeta();
-  const club = useClubs();
+  const clubs = useClubs();
   const now = useNow();
   if (!game) {
     return (
-      <Card title="Next game" className="season-over-card">
+      <Section title="No more games">
         <SeasonOverScene phase={now <= Date.parse(`${seasonEnd}T23:59:59-04:00`) ? "postseason" : "offseason"} />
-      </Card>
+      </Section>
     );
   }
   const clock = gameClock(game.datetime, now);
-  const opponent = club(game.opponent_id);
+  const rival = clubs(game.opponent_id);
+  const rivalName = rival?.nickname ?? game.opponent_name;
   return (
-    <Card
-      title="Next game"
-      note={[roundName(game.game_type), dayDate(game.date), localTime(game.datetime)].filter(Boolean).join(" · ")}
-      aside={<a className="button" href={gamedayUrl(game.game_pk)} target="_blank" rel="noreferrer">Gameday</a>}
+    <Section
+      title={`${game.is_home ? "Home to" : "At"} the ${rivalName}`}
+      note={(
+        <>
+          {[roundName(game.game_type), fullDate(game.date), localTime(game.datetime)].filter(Boolean).join(", ")}.
+          {game.is_rest_day ? ` No game ${fullDate(game.schedule_date)}.` : ""}
+          {clock === "upcoming" ? null : <span className={css.status}>{clock === "live" ? "Likely under way" : "Likely over"}</span>}
+        </>
+      )}
+      aside={<OutsideLink href={gamedayUrl(game.game_pk)}>Gameday</OutsideLink>}
     >
-      <p className="matchup">
-        <Logo teamId={game.opponent_id} size={32} />
-        <strong>{game.is_home ? "vs" : "at"} {opponent?.name ?? game.opponent_name}</strong>
-        {clock === "upcoming" ? null : <span className={`status ${clock}`}>{clock === "live" ? "Likely live" : "Likely over"}</span>}
-      </p>
-      {game.is_rest_day ? <p className="rest-day">No game on {dayDate(game.schedule_date)}.</p> : null}
-      <ProbableStarter starter={game.probable} teamId={teamId} />
-      <ProbableStarter starter={game.opponent_probable} teamId={game.opponent_id} />
-      {opponent ? <a className="more" href={teamHref(opponent.abbreviation)}>See the {opponent.name} bullpen</a> : null}
-    </Card>
+      <div className={css.starters}>
+        <ProbableStarter starter={game.probable} team={club.nickname} />
+        <ProbableStarter starter={game.opponent_probable} team={rivalName} />
+      </div>
+      {rival ? <a className={css.link} href={teamHref(rival.abbreviation)}>See the {rival.nickname} bullpen</a> : null}
+    </Section>
   );
 }
 
-function Rotation({report}: {report: TeamReport}) {
-  const upcoming = report.next_game !== null;
-  return (
-    <Card
-      title="Rotation"
-      note={upcoming
-        ? `Full days off since each active starter's last start, entering ${shortDate(report.as_of_date)}.`
-        : "Active starters when the season ended, with their last five starts."}
-    >
-      {report.rotation.length ? (
-        <ul className="rotation">
-          {report.rotation.map((starter) => (
-            <li key={starter.pitcher_id}>
-              <Portrait pitcherId={starter.pitcher_id} width={40} />
-              <div>
-                <strong><PitcherLink id={starter.pitcher_id} name={starter.name} /></strong>
-                {upcoming ? <p>{restLabel(starter)}</p> : null}
-                {starter.relief_since_start ? (
-                  <p className="note">
-                    {integer.format(starter.relief_pitches_since_start)} in relief since, last {shortDate(starter.relief_since_start).replace(" ", "\u00a0")}
-                  </p>
-                ) : null}
-              </div>
-              <StartBars starter={starter} />
-            </li>
-          ))}
-        </ul>
-      ) : <p className="empty">MLB lists no active starters for this team.</p>}
-    </Card>
-  );
-}
-
-function TrendCard({teamId}: {teamId: number}) {
+function TrendSection({teamId}: {teamId: number}) {
   const [metric, setMetric] = useState<TrendMetric>("rp");
   return (
-    <Card title="Workload trend">
-      <Segmented label="Trend" options={TREND_METRICS} value={metric} onChange={setMetric} />
-      <Suspense fallback={<p className="empty chart">Loading…</p>}><Trend teamId={teamId} metric={metric} /></Suspense>
-    </Card>
+    <Section title="How the load is trending">
+      <div className={css.trend}><Tabs label="Trend" options={TREND_METRICS} value={metric} onChange={setMetric} /></div>
+      <Suspense fallback={<Empty>Loading…</Empty>}><Trend teamId={teamId} metric={metric} /></Suspense>
+    </Section>
   );
 }
 
@@ -225,25 +225,23 @@ export function TeamPage({abbreviation}: {abbreviation: string | null}) {
   const report = useData<TeamReport>(`teams/${club.abbreviation.toLowerCase()}.json`);
   return (
     <>
-      <PageHeader title={club.name} aside={<TeamPicker teamId={club.team_id} />}>
-        <p className="note">
-          {report.wins}–{report.losses}
-          {report.next_game ? ` · Entering ${dayDate(report.as_of_date)}` : ` · Season ended ${dayDate(report.as_of_date)}`}
-        </p>
-      </PageHeader>
-      <Card title={report.next_game ? "Bullpen today" : "Bullpen at season's end"} className="glance-card">
-        <Glance report={report} />
-      </Card>
-      <div className="columns">
-        <LastGameCard game={report.last_game} teamId={club.team_id} />
-        <NextGameCard game={report.next_game} teamId={club.team_id} />
-      </div>
-      <BullpenBoard board={report.bullpen} />
-      <div className="columns">
-        <Rotation report={report} />
-        <TrendCard teamId={club.team_id} />
-      </div>
-      <StaffTable staff={report.staff} />
+      <ClubPicker teamId={club.team_id} />
+      <Board
+        key={club.team_id} title={club.nickname}
+        aside={<Plates items={[{label: "Won", value: report.wins}, {label: "Lost", value: report.losses}]} />} asideWidth={112}
+        say={<Briefing report={report} club={club} />}
+      >
+        <BullpenGrid report={report} />
+        <RotationGrid report={report} />
+      </Board>
+      <Pair>
+        <LastGameSection game={report.last_game} club={club} />
+        <NextGameSection game={report.next_game} club={club} />
+      </Pair>
+      <TrendSection teamId={club.team_id} />
+      <Section title="The staff this season" note={`Regular-season pitches thrown for the ${club.nickname}.`}>
+        <StaffTable staff={report.staff} />
+      </Section>
     </>
   );
 }
