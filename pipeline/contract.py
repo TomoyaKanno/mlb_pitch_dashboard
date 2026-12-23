@@ -164,14 +164,12 @@ class BullpenBoard:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class LeagueRank:
-    """Relief pitches in the last three days, ranked from most to fewest.
-
-    Only teams with a game ahead are ranked, because they share a calendar.
-    """
+    """A bullpen's last three days among teams with a game ahead, who share a calendar."""
 
     pitches: int
-    rank: int
     teams: int
+    more: int  # teams whose bullpens threw more
+    fewer: int
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

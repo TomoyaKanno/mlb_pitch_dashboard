@@ -92,7 +92,7 @@ python -m pipeline.contract > web/src/contract.ts
 
 Counts include everything a listed arm threw for the club, starts included; a peg above the number marks a start. A day without a game has no slot. League bullpen totals use adjusted roles, so openers count and planned bulk pitchers do not.
 
-The **bullpen rank** compares three-day relief pitches among teams with a game ahead, most first; equal totals share the better place. The **rotation** lists active depth-chart starters with everything they threw in the window, for any club.
+The **bullpen rank** compares three-day relief pitches among teams with a game ahead, and says how many threw more and fewer. The **rotation** lists active depth-chart starters with everything they threw in the window, for any club.
 
 ### Season numbers
 

@@ -133,7 +133,7 @@ def test_bullpens_with_a_game_ahead_are_ranked_from_most_worked() -> None:
     )
     boards = {team: bullpen_board(facts, team) for team in (AWAY, HOME)}
     ranks = bullpen_ranks(bullpens_report(facts, boards))
-    assert [(ranks[team].pitches, ranks[team].rank, ranks[team].teams) for team in (AWAY, HOME)] == [(30, 2, 2), (45, 1, 2)]
+    assert [(row.pitches, row.teams, row.more, row.fewer) for row in (ranks[AWAY], ranks[HOME])] == [(30, 2, 1, 0), (45, 2, 0, 1)]
 
     finished = facts_for([(played, AWAY, 1, 30)])
     assert bullpen_ranks(bullpens_report(finished, {AWAY: bullpen_board(finished, AWAY)})) == {}

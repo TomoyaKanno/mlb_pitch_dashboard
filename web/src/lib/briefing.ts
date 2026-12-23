@@ -1,4 +1,4 @@
-import type {TeamReport} from "../contract";
+import type {LeagueRank, TeamReport} from "../contract";
 import {fullDate, integer, inWords, ordinal, weekday} from "./format";
 
 /** A sentence in parts, so the page can link the people in it. */
@@ -18,13 +18,13 @@ const does = (names: readonly string[], one: string, many: string) => (names.len
 /** Position of a value among others, largest first; equal values share the better one. */
 export const rankIn = (values: readonly number[], value: number) => 1 + values.filter((other) => other > value).length;
 
-/** Where a value ranked from the top stands, counted from the bottom only when that is clearly nearer. */
-export function standing(rank: number, teams: number): string {
+/** A bullpen's place in the league, counted from the bottom only when that is clearly nearer. */
+export function standing({teams, more, fewer}: Omit<LeagueRank, "pitches">): string {
   const among = teams === 30 ? "in baseball" : `of the ${inWords(teams)} teams still playing`;
-  const fromBottom = teams - rank + 1;
-  if (rank === 1) return `the most ${among}`;
-  if (fromBottom === 1) return `the fewest ${among}`;
-  return rank <= teams * 0.6 ? `${ordinal(rank)} most ${among}` : `${ordinal(fromBottom)} fewest ${among}`;
+  const top = more < teams * 0.6;
+  const place = top ? more : fewer;
+  const tied = teams - more - fewer > 1;
+  return `${tied ? "tied for " : ""}${place ? "" : "the "}${place ? `${ordinal(place + 1)} ` : ""}${top ? "most" : "fewest"} ${among}`;
 }
 
 /**
@@ -57,7 +57,7 @@ export function bullpenBriefing(report: TeamReport, nickname: string): Piece[] {
 
   const rank = report.bullpen_rank;
   if (rank?.pitches) {
-    pieces.push(` The bullpen has thrown ${integer.format(rank.pitches)} pitches in three days, ${standing(rank.rank, rank.teams)}.`);
+    pieces.push(` The bullpen has thrown ${integer.format(rank.pitches)} pitches in three days, ${standing(rank)}.`);
   }
   return pieces;
 }

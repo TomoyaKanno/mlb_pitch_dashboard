@@ -122,8 +122,9 @@ export interface BullpenBoard {
 
 export interface LeagueRank {
   pitches: number;
-  rank: number;
   teams: number;
+  more: number;
+  fewer: number;
 }
 
 export interface RotationArm extends Starter {

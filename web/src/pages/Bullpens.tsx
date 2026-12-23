@@ -32,7 +32,7 @@ function Summary({teams}: {teams: readonly BullpenLoad[]}) {
   return (
     <>
       {most.next_date ? "" : "At the end of their own seasons, "}{most.next_date ? "The" : "the"} {name(most)} {used} their bullpen most,
-      throwing {integer.format(load(most))} relief pitches in three days. The {name(least)} {used} theirs least, with {integer.format(load(least))}.
+      throwing {integer.format(load(most))} relief pitches in three days. The {name(least)} {most.next_date ? "are" : "were"} at the other end, with {integer.format(load(least))}.
       {mine.length ? <> {mine.map((team, index) => (
         <Fragment key={team.team_id}>
           {index === 0 ? "The " : index === mine.length - 1 ? " and the " : ", the "}{name(team)} {index ? "" : most.next_date ? "rank " : "ranked "}{ordinal(rankIn(loads, load(team)))}

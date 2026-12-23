@@ -135,7 +135,10 @@ def bullpen_ranks(report: BullpensReport) -> dict[int, LeagueRank]:
     loads = {team.team_id: sum(team.pitches[-RANK_DAYS:]) for team in report.teams if team.next_date}
     return {
         team_id: LeagueRank(
-            pitches=load, rank=1 + sum(other > load for other in loads.values()), teams=len(loads),
+            pitches=load,
+            teams=len(loads),
+            more=sum(other > load for other in loads.values()),
+            fewer=sum(other < load for other in loads.values()),
         )
         for team_id, load in loads.items()
     }
