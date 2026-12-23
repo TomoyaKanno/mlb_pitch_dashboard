@@ -27,8 +27,8 @@
       "sha256": "a77ab50d11d478c218d5e88a5be0b81ed178f0c0fbb629f20ea92a6bbe8e15f3"
     },
     "appearances/2026-09.jsonl": {
-      "bytes": 1358866,
-      "sha256": "6452d020f7db98921343bfc84eb638bdfa767086829e148f147a2e61475143af"
+      "bytes": 1358581,
+      "sha256": "87afc402650037f1fc22fb1bf9cb328671d47d2f6fb190fbf5c22c6fe84ac779"
     },
     "appearances/2026-10.jsonl": {
       "bytes": 139375,
@@ -82,10 +82,10 @@
   "games_failed": 0,
   "games_fetched": 0,
   "games_requested": 0,
-  "generated_at": "2026-12-22T03:53:04.274648+00:00",
+  "generated_at": "2026-12-23T14:15:29.561180+00:00",
   "missing_games": 0,
   "result": "complete",
-  "role_reviewed_through": "2026-08-08",
+  "role_reviewed_through": "2026-09-27",
   "scheduled_games": 2469,
   "schema_version": 2,
   "season": 2026,
